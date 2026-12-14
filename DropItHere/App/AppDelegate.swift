@@ -1,0 +1,218 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class StatusItemDropOverlay: NSView {
+    var onFilesDropped: (([URL]) -> Void)?
+    var onDragEntered: (() -> Void)?
+    var onLeftClick: (() -> Void)?
+    var onRightClick: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([
+            .fileURL,
+            .URL,
+            .png,
+            .tiff,
+            .string,
+            .rtf,
+            .rtfd,
+            .html,
+            NSPasteboard.PasteboardType("NSFilenamesPboardType")
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            onRightClick?()
+        } else {
+            onLeftClick?()
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onRightClick?()
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        onDragEntered?()
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        .copy
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let pasteboard = sender.draggingPasteboard
+        if ShelfManager.shared.acceptDrop(from: pasteboard) {
+            onFilesDropped?([])
+            return true
+        }
+        return false
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+    private var shelfPanelController: ShelfPanelController?
+    private var settingsWindow: NSWindow?
+    private let dragMonitor = DragMonitor()
+    private let hotKeyManager = HotKeyManager()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        let panelController = ShelfPanelController(
+            shelfManager: .shared,
+            settings: .shared,
+            onOpenSettings: { [weak self] in
+                self?.openSettings()
+            }
+        )
+        self.shelfPanelController = panelController
+
+        setupStatusItem()
+        setupHotKey()
+        setupDragMonitor()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        dragMonitor.stop()
+        hotKeyManager.unregister()
+        TempStorage.shared.clearAll()
+    }
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            button.image = NSImage(systemSymbolName: "tray.and.arrow.down.fill", accessibilityDescription: "DropItHere")
+            button.imagePosition = .imageOnly
+
+            let dropOverlay = StatusItemDropOverlay(frame: button.bounds)
+            dropOverlay.translatesAutoresizingMaskIntoConstraints = false
+            dropOverlay.onDragEntered = { [weak self] in
+                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect())
+            }
+            dropOverlay.onFilesDropped = { [weak self] _ in
+                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect())
+            }
+            dropOverlay.onLeftClick = { [weak self] in
+                self?.shelfPanelController?.toggle(anchorRect: self?.statusItemScreenRect())
+            }
+            dropOverlay.onRightClick = { [weak self] in
+                self?.showStatusMenu()
+            }
+            button.addSubview(dropOverlay)
+            NSLayoutConstraint.activate([
+                dropOverlay.leadingAnchor.constraint(equalTo: button.leadingAnchor),
+                dropOverlay.trailingAnchor.constraint(equalTo: button.trailingAnchor),
+                dropOverlay.topAnchor.constraint(equalTo: button.topAnchor),
+                dropOverlay.bottomAnchor.constraint(equalTo: button.bottomAnchor)
+            ])
+        }
+        self.statusItem = item
+    }
+
+    private func statusItemScreenRect() -> NSRect? {
+        guard let button = statusItem?.button,
+              let window = button.window else { return nil }
+        let buttonRectInWindow = button.convert(button.bounds, to: nil)
+        return window.convertToScreen(buttonRectInWindow)
+    }
+
+    private func showStatusMenu() {
+        let menu = NSMenu()
+
+        let toggleTitle = (shelfPanelController?.isVisible == true) ? "Hide Shelf" : "Show Shelf"
+        let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(toggleShelfAction), keyEquivalent: "")
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+
+        let pasteItem = NSMenuItem(title: "Paste from Clipboard", action: #selector(pasteToShelfAction), keyEquivalent: "v")
+        pasteItem.target = self
+        menu.addItem(pasteItem)
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettingsAction), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        menu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: "Quit DropItHere", action: #selector(quitAction), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+
+        statusItem?.menu = menu
+        statusItem?.button?.performClick(nil)
+        statusItem?.menu = nil
+    }
+
+    @objc private func toggleShelfAction() {
+        shelfPanelController?.toggle()
+    }
+
+    @objc private func pasteToShelfAction() {
+        shelfPanelController?.show()
+        ShelfManager.shared.pasteFromClipboard()
+    }
+
+    @objc private func openSettingsAction() {
+        openSettings()
+    }
+
+    @objc private func quitAction() {
+        NSApp.terminate(nil)
+    }
+
+    private func setupHotKey() {
+        hotKeyManager.onHotKeyPressed = { [weak self] in
+            self?.shelfPanelController?.toggle()
+        }
+        hotKeyManager.register(preset: AppSettings.shared.hotkeyPreset)
+        AppSettings.shared.onHotkeyChanged = { [weak self] preset in
+            self?.hotKeyManager.register(preset: preset)
+        }
+    }
+
+    private func setupDragMonitor() {
+        dragMonitor.onTopEdgeDragDetected = { [weak self] screen in
+            self?.shelfPanelController?.show(on: screen)
+        }
+        dragMonitor.onDragEnded = { [weak self] in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(350))
+                self?.shelfPanelController?.hideIfUnpinnedAndEmpty()
+            }
+        }
+        dragMonitor.start()
+    }
+
+    func openSettings() {
+        if let settingsWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+
+        let hostingController = NSHostingController(rootView: SettingsView(settings: .shared))
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "DropItHere Settings"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.center()
+        window.isReleasedWhenClosed = false
+        self.settingsWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
