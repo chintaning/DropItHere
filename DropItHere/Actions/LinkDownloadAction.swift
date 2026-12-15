@@ -158,7 +158,23 @@ struct LinkDownloadAction: DropAction {
         !urls.isEmpty && urls.contains(where: Self.isWeblocURL)
     }
 
+    static func parseProgressPercentage(fromYtDlpLine line: String) -> Double? {
+        guard line.contains("[download]"), let percentIndex = line.firstIndex(of: "%") else {
+            return nil
+        }
+        let prefix = line[..<percentIndex]
+        guard let numberPart = prefix.split(whereSeparator: { $0.isWhitespace }).last,
+              let value = Double(numberPart) else {
+            return nil
+        }
+        return min(max(value / 100.0, 0.0), 1.0)
+    }
+
     func execute(urls: [URL]) async throws -> ActionResult {
+        try await execute(urls: urls, onProgress: nil)
+    }
+
+    func execute(urls: [URL], onProgress: ActionProgressHandler?) async throws -> ActionResult {
         let weblocURLs = urls.filter(Self.isWeblocURL)
         guard !weblocURLs.isEmpty else {
             throw DropActionError.unsupportedInput("No web link (.webloc) items found.")
@@ -171,17 +187,24 @@ struct LinkDownloadAction: DropAction {
         }
 
         var downloadedURLs: [URL] = []
+        let totalCount = Double(weblocURLs.count)
 
-        for weblocURL in weblocURLs {
+        for (index, weblocURL) in weblocURLs.enumerated() {
             guard let targetWebURL = Self.extractURL(fromWebloc: weblocURL) else {
                 throw DropActionError.processingFailed("Could not read URL from \(weblocURL.lastPathComponent).")
             }
             let fileURL = try await downloadVideo(
                 from: targetWebURL,
                 ytDlpURL: ytDlpURL
-            )
+            ) { itemProgress, stageLabel in
+                let overall = (Double(index) + itemProgress) / totalCount
+                let pct = Int((overall * 100).rounded())
+                onProgress?(overall, stageLabel ?? "Downloading \(pct)%")
+            }
             downloadedURLs.append(fileURL)
         }
+
+        onProgress?(1.0, "Downloading 100%")
 
         let totalBytes = downloadedURLs.reduce(Int64(0)) { acc, url in
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
@@ -200,7 +223,11 @@ struct LinkDownloadAction: DropAction {
         )
     }
 
-    private func downloadVideo(from webURL: URL, ytDlpURL: URL) async throws -> URL {
+    private func downloadVideo(
+        from webURL: URL,
+        ytDlpURL: URL,
+        onProgress: (@Sendable (Double, String?) -> Void)? = nil
+    ) async throws -> URL {
         let jobDir = tempStorage.uniqueURL(for: "ytdlp-\(UUID().uuidString)")
         let fm = FileManager.default
         try fm.createDirectory(at: jobDir, withIntermediateDirectories: true)
@@ -210,6 +237,8 @@ struct LinkDownloadAction: DropAction {
         let ffmpegDir = Self.resolveFfmpegDirectory()
         var args = [
             "--no-playlist",
+            "--newline",
+            "--progress",
             "--restrict-filenames",
             "-o", outputTemplate
         ]
@@ -231,26 +260,55 @@ struct LinkDownloadAction: DropAction {
         process.environment = env
 
         let stderrPipe = Pipe()
+        let stdoutPipe = Pipe()
         process.standardError = stderrPipe
-        process.standardOutput = Pipe()
+        process.standardOutput = stdoutPipe
+
+        let stderrCollector = LockedLineCollector()
+        let handleLine: @Sendable (String) -> Void = { line in
+            if let pct = Self.parseProgressPercentage(fromYtDlpLine: line) {
+                let displayPct = Int((pct * 100).rounded())
+                onProgress?(pct, "Downloading \(displayPct)%")
+            } else if line.contains("[Merger]") || line.contains("[ExtractAudio]") {
+                onProgress?(0.96, "Finalizing…")
+            }
+        }
+        let stdoutReader = PipeLineReader(onLine: handleLine)
+        let stderrReader = PipeLineReader { line in
+            stderrCollector.append(line)
+            handleLine(line)
+        }
+
+        stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
+            stdoutReader.append(handle.availableData)
+        }
+        stderrPipe.fileHandleForReading.readabilityHandler = { handle in
+            stderrReader.append(handle.availableData)
+        }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             process.terminationHandler = { _ in
+                stdoutPipe.fileHandleForReading.readabilityHandler = nil
+                stderrPipe.fileHandleForReading.readabilityHandler = nil
+                let remainingOut = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                stdoutReader.append(remainingOut)
+                stdoutReader.flushRemaining()
+                let remainingErr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                stderrReader.append(remainingErr)
+                stderrReader.flushRemaining()
                 continuation.resume()
             }
             do {
                 try process.run()
             } catch {
+                stdoutPipe.fileHandleForReading.readabilityHandler = nil
+                stderrPipe.fileHandleForReading.readabilityHandler = nil
                 continuation.resume(throwing: error)
             }
         }
 
         guard process.terminationStatus == 0 else {
-            let errData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-            let errText = String(data: errData, encoding: .utf8)?
-                .split(separator: "\n")
-                .last
-                .map(String.init) ?? "yt-dlp exited with code \(process.terminationStatus)"
+            let errText = stderrCollector.lastLine ?? "yt-dlp exited with code \(process.terminationStatus)"
             try? fm.removeItem(at: jobDir)
             throw DropActionError.processingFailed("Download failed: \(errText)")
         }
@@ -323,6 +381,80 @@ struct LinkDownloadAction: DropAction {
         }
         guard session.status == .completed else {
             throw DropActionError.processingFailed("Mux did not complete.")
+        }
+    }
+}
+
+private final class LockedLineCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    func append(_ line: String) {
+        lock.withLock {
+            lines.append(line)
+        }
+    }
+
+    var lastLine: String? {
+        lock.withLock {
+            lines.last
+        }
+    }
+}
+
+private final class PipeLineReader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer = Data()
+    private let onLine: @Sendable (String) -> Void
+
+    init(onLine: @escaping @Sendable (String) -> Void) {
+        self.onLine = onLine
+    }
+
+    func append(_ data: Data) {
+        guard !data.isEmpty else { return }
+        let extracted: [String] = lock.withLock {
+            buffer.append(data)
+            var lines: [String] = []
+            while let range = nextDelimiterRange(in: buffer) {
+                let lineData = buffer.subdata(in: 0..<range.lowerBound)
+                buffer.removeSubrange(0..<range.upperBound)
+                if let str = String(data: lineData, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                   !str.isEmpty {
+                    lines.append(str)
+                }
+            }
+            return lines
+        }
+        for line in extracted {
+            onLine(line)
+        }
+    }
+
+    func flushRemaining() {
+        let remainder: String? = lock.withLock {
+            defer { buffer.removeAll() }
+            guard !buffer.isEmpty else { return nil }
+            return String(data: buffer, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let remainder, !remainder.isEmpty {
+            onLine(remainder)
+        }
+    }
+
+    private func nextDelimiterRange(in data: Data) -> Range<Data.Index>? {
+        let lf = data.firstRange(of: Data([0x0A]))
+        let cr = data.firstRange(of: Data([0x0D]))
+        switch (lf, cr) {
+        case let (.some(a), .some(b)):
+            return a.lowerBound <= b.lowerBound ? a : b
+        case let (.some(a), .none):
+            return a
+        case let (.none, .some(b)):
+            return b
+        case (.none, .none):
+            return nil
         }
     }
 }

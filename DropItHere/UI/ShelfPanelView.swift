@@ -9,11 +9,19 @@ struct ShelfPanelView: View {
     let onHidePanel: () -> Void
 
     @State private var isSquircleHovered = false
-    @State private var isProcessingAction = false
     @State private var showSingleFilesPopover = false
 
     private var isShelfDropTargeted: Bool {
         shelfManager.isExternalDragTargeted
+    }
+
+    private var rimTintColor: Color? {
+        guard shelfManager.areAllSameKind else { return nil }
+        if shelfManager.allItemsAreImages { return .cyan }
+        if shelfManager.allItemsAreVideos { return .purple }
+        if shelfManager.allItemsAreText { return .orange }
+        if shelfManager.allItemsAreWebLinks { return .blue }
+        return nil
     }
 
     private var allURLs: [URL] {
@@ -32,49 +40,47 @@ struct ShelfPanelView: View {
                 statusPill(status)
             }
         }
-        .padding(14)
-        .frame(width: 228)
+        .padding(.horizontal, 34)
+        .padding(.top, 26)
+        .padding(.bottom, 22)
+        .frame(width: 264)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var squircleCard: some View {
         ZStack {
-            FrostedGlassBackground(cornerRadius: 44, material: .hudWindow)
-                .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
-                .shadow(color: .black.opacity(0.32), radius: 18, y: 10)
+            FrostedGlassBackground(cornerRadius: 44, material: .popover)
+                .shadow(color: .black.opacity(0.24), radius: 14, y: 6)
 
-            // Frosted specular sheen
-            RoundedRectangle(cornerRadius: 44, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.22),
-                            Color.white.opacity(0.04),
-                            Color.clear
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            // Crisp frosted rim border
-            RoundedRectangle(cornerRadius: 44, style: .continuous)
-                .strokeBorder(
-                    isShelfDropTargeted
-                        ? AnyShapeStyle(Color.accentColor)
-                        : AnyShapeStyle(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.55), Color.white.opacity(0.12)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+            // Drop-target highlight and optional subtle single-kind tint
+            if isShelfDropTargeted {
+                RoundedRectangle(cornerRadius: 44, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                    .allowsHitTesting(false)
+            } else if let rimTintColor {
+                RoundedRectangle(cornerRadius: 44, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [rimTintColor.opacity(0.24), rimTintColor.opacity(0.06)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         ),
-                    lineWidth: isShelfDropTargeted ? 2.5 : 1.15
-                )
+                        lineWidth: 1.0
+                    )
+                    .animation(.easeInOut(duration: 0.2), value: rimTintColor)
+                    .allowsHitTesting(false)
+            }
+
+            // Inner ambient glow inside the tray during background processing
+            SquircleInnerGlow(
+                isActive: shelfManager.isProcessingAction,
+                tint: rimTintColor ?? .accentColor
+            )
+            .animation(.easeInOut(duration: 0.25), value: shelfManager.isProcessingAction)
 
             VStack(spacing: 6) {
                 topHoverControls
-                    .opacity(isSquircleHovered || shelfManager.isPinned ? 1 : 0)
+                    .opacity(isSquircleHovered || shelfManager.isPinned || showSingleFilesPopover ? 1.0 : 0.80)
                     .animation(.easeInOut(duration: 0.16), value: isSquircleHovered)
 
                 Spacer(minLength: 0)
@@ -82,9 +88,19 @@ struct ShelfPanelView: View {
                 if shelfManager.items.isEmpty {
                     emptyDropPrompt
                 } else {
-                    StackedFilesView(items: shelfManager.items) {
-                        showSingleFilesPopover.toggle()
-                    }
+                    StackedFilesView(
+                        items: shelfManager.items,
+                        onSingleClick: {
+                            showSingleFilesPopover.toggle()
+                        },
+                        onMovedOut: { ids in
+                            shelfManager.removeItems(ids: Set(ids), delayTempCleanup: true)
+                            shelfManager.showStatus("Moved \(ids.count) item\(ids.count == 1 ? "" : "s") out of box")
+                        },
+                        onDragModeChanged: { isMove in
+                            shelfManager.outgoingDragIsMove = isMove
+                        }
+                    )
                     .popover(isPresented: $showSingleFilesPopover, arrowEdge: .trailing) {
                         SingleFilesHoverView(shelfManager: shelfManager)
                     }
@@ -94,8 +110,18 @@ struct ShelfPanelView: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
         }
+        .overlay(alignment: .bottom) {
+            if let indicator = shelfManager.activeDragIndicator {
+                dragTransferBadge(indicator)
+                    .padding(.bottom, 6)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.easeInOut(duration: 0.14), value: shelfManager.activeDragIndicator)
         .frame(width: 196, height: 196)
         .scaleEffect(isShelfDropTargeted ? 1.025 : 1.0)
         .animation(.spring(response: 0.25, dampingFraction: 0.78), value: isShelfDropTargeted)
@@ -110,8 +136,10 @@ struct ShelfPanelView: View {
                 shelfManager.isPinned.toggle()
             } label: {
                 Image(systemName: shelfManager.isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(shelfManager.isPinned ? Color.accentColor : Color.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(shelfManager.isPinned ? "Unpin" : "Pin open")
@@ -120,13 +148,15 @@ struct ShelfPanelView: View {
                 shelfManager.pasteFromClipboard()
             } label: {
                 Image(systemName: "doc.on.clipboard")
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Paste (⌘V)")
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if !shelfManager.items.isEmpty {
                 Button {
@@ -134,8 +164,10 @@ struct ShelfPanelView: View {
                     shelfManager.clearAll()
                 } label: {
                     Image(systemName: "trash")
-                        .font(.system(size: 11))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
+                        .frame(width: 16, height: 16)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Clear all")
@@ -143,21 +175,46 @@ struct ShelfPanelView: View {
 
             Button(action: onOpenSettings) {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Settings")
 
             Button(action: onHidePanel) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Hide (Esc)")
         }
         .padding(.horizontal, 4)
+    }
+
+    private func dragTransferBadge(_ indicator: DragTransferIndicator) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: indicator.symbolName)
+                .font(.system(size: 9, weight: .semibold))
+            Text(indicator.label)
+                .font(.system(size: 10, weight: .semibold))
+        }
+        .foregroundStyle(indicator.isMove ? Color.orange : Color.primary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    (indicator.isMove ? Color.orange : Color.white).opacity(0.30),
+                    lineWidth: 0.85
+                )
+        )
+        .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
     }
 
     private var emptyDropPrompt: some View {
@@ -184,21 +241,48 @@ struct ShelfPanelView: View {
             }
             .padding(10)
         }
-        .frame(width: 136, height: 120)
-        .padding(.bottom, 6)
+        .frame(width: 136, height: 114)
+        .padding(.bottom, 4)
     }
 
     private var stackCaption: some View {
         VStack(spacing: 1) {
             if shelfManager.items.count == 1, let item = shelfManager.items.first {
-                Text(item.displayName)
-                    .font(.caption2.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(item.badgeText ?? item.formattedSize)
-                    .font(.system(size: 9))
-                    .foregroundStyle(item.badgeText != nil ? .green : .secondary)
-                    .lineLimit(1)
+                if let webURL = item.webLinkURL {
+                    Button {
+                        shelfManager.notifyUserInteraction()
+                        NSWorkspace.shared.open(webURL)
+                    } label: {
+                        VStack(spacing: 1) {
+                            HStack(spacing: 3) {
+                                Text(item.displayName)
+                                    .font(.caption2.weight(.medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 8.5, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(item.badgeText ?? item.webLinkDomain ?? "Open link")
+                                .font(.system(size: 9))
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open \(webURL.absoluteString)")
+                } else {
+                    Text(item.displayName)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(item.badgeText ?? item.formattedSize)
+                        .font(.system(size: 9))
+                        .foregroundStyle(item.badgeText != nil ? .green : .secondary)
+                        .lineLimit(1)
+                }
             } else {
                 Text("\(shelfManager.items.count) files stacked")
                     .font(.caption2.weight(.medium))
@@ -211,11 +295,25 @@ struct ShelfPanelView: View {
         .frame(maxWidth: 156)
     }
 
+    private var processingTitleText: String {
+        if let label = shelfManager.actionProgressLabel, !label.isEmpty {
+            return label
+        }
+        if let progress = shelfManager.actionProgress {
+            return "Processing \(Int((progress * 100).rounded()))%"
+        }
+        return "Processing…"
+    }
+
     private var actionsDropdownButton: some View {
         ActionsMenuTriggerButton(
             title: shelfManager.areAllSameKind ? "Actions" : "Universal Actions",
-            isProcessing: isProcessingAction,
-            buildMenu: { buildActionsNSMenu() }
+            isProcessing: shelfManager.isProcessingAction,
+            processingTitle: processingTitleText,
+            buildMenu: { buildActionsNSMenu() },
+            onMenuOpenChanged: { isOpen in
+                shelfManager.setActionMenuOpen(isOpen)
+            }
         )
         .frame(width: 196, height: 34)
         .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
@@ -436,12 +534,7 @@ struct ShelfPanelView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(
-            FrostedGlassBackground(cornerRadius: 14, material: .hudWindow)
-                .clipShape(Capsule(style: .continuous))
-        )
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
+            FrostedGlassBackground(cornerRadius: 12, material: .popover)
         )
         .shadow(color: .black.opacity(0.20), radius: 6, y: 3)
     }
@@ -449,12 +542,18 @@ struct ShelfPanelView: View {
     private func runMultiSizePNGExport() {
         let urls = allURLs
         guard !urls.isEmpty else { return }
-        isProcessingAction = true
+        shelfManager.beginActionProgress(label: "Exporting 0%")
         Task {
-            defer { isProcessingAction = false }
+            defer {
+                shelfManager.endActionProgress()
+            }
             do {
                 let action = ImageAction(format: .png, quality: 1.0)
-                let result = try await action.executeMultiSizePNG(urls: urls)
+                let result = try await action.executeMultiSizePNG(urls: urls) { progress, label in
+                    Task { @MainActor in
+                        shelfManager.updateActionProgress(progress, label: label)
+                    }
+                }
                 for produced in result.producedURLs {
                     shelfManager.replaceOrAddProcessedFile(url: produced, badgeText: result.badgeText)
                 }
@@ -468,11 +567,17 @@ struct ShelfPanelView: View {
     private func runAction(_ action: any DropAction, removeOnMove: Bool = false) {
         let urls = allURLs
         guard !urls.isEmpty else { return }
-        isProcessingAction = true
+        shelfManager.beginActionProgress()
         Task {
-            defer { isProcessingAction = false }
+            defer {
+                shelfManager.endActionProgress()
+            }
             do {
-                let result = try await action.execute(urls: urls)
+                let result = try await action.execute(urls: urls) { progress, label in
+                    Task { @MainActor in
+                        shelfManager.updateActionProgress(progress, label: label)
+                    }
+                }
                 if removeOnMove {
                     let movedSet = Set(urls.map(\.standardizedFileURL))
                     let idsToRemove = Set(shelfManager.items.filter { movedSet.contains($0.url) }.map(\.id))
@@ -512,43 +617,104 @@ private final class ClosureMenuItem: NSMenuItem {
 private struct ActionsMenuTriggerButton: NSViewRepresentable {
     let title: String
     let isProcessing: Bool
+    let processingTitle: String
     let buildMenu: () -> NSMenu
+    let onMenuOpenChanged: (Bool) -> Void
 
     func makeNSView(context: Context) -> ActionsMenuNSView {
-        ActionsMenuNSView(title: title, isProcessing: isProcessing, buildMenu: buildMenu)
+        ActionsMenuNSView(
+            title: title,
+            isProcessing: isProcessing,
+            processingTitle: processingTitle,
+            buildMenu: buildMenu,
+            onMenuOpenChanged: onMenuOpenChanged
+        )
     }
 
     func updateNSView(_ nsView: ActionsMenuNSView, context: Context) {
-        nsView.update(title: title, isProcessing: isProcessing, buildMenu: buildMenu)
+        nsView.update(
+            title: title,
+            isProcessing: isProcessing,
+            processingTitle: processingTitle,
+            buildMenu: buildMenu,
+            onMenuOpenChanged: onMenuOpenChanged
+        )
     }
 }
 
 private final class ActionsMenuNSView: NSView {
     private var buildMenu: () -> NSMenu
+    private var onMenuOpenChanged: (Bool) -> Void
     private var isProcessing: Bool = false
-    private let effectView = NSVisualEffectView()
+    private let glassView: NSView?
+    private let fallbackEffectView: NSVisualEffectView?
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let chevronView = NSImageView()
     private var trackingArea: NSTrackingArea?
 
-    init(title: String, isProcessing: Bool, buildMenu: @escaping () -> NSMenu) {
+    init(
+        title: String,
+        isProcessing: Bool,
+        processingTitle: String,
+        buildMenu: @escaping () -> NSMenu,
+        onMenuOpenChanged: @escaping (Bool) -> Void
+    ) {
         self.buildMenu = buildMenu
+        self.onMenuOpenChanged = onMenuOpenChanged
         self.isProcessing = isProcessing
+
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = 17
+            glass.tintColor = FrostedGlassBackground.adaptiveFrostTint(hovered: false)
+            glass.translatesAutoresizingMaskIntoConstraints = false
+            self.glassView = glass
+            self.fallbackEffectView = nil
+        } else {
+            let effect = NSVisualEffectView()
+            effect.material = .popover
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            effect.translatesAutoresizingMaskIntoConstraints = false
+            self.glassView = nil
+            self.fallbackEffectView = effect
+        }
+
         super.init(frame: .zero)
 
         wantsLayer = true
         layer?.cornerRadius = 17
         layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.32).cgColor
 
-        effectView.material = .hudWindow
-        effectView.blendingMode = .behindWindow
-        effectView.state = .active
-        effectView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(effectView)
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
+            layer?.masksToBounds = false
+            addSubview(glass)
+
+            let container = NSView()
+            container.autoresizingMask = [.width, .height]
+            glass.contentView = container
+
+            NSLayoutConstraint.activate([
+                glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+                glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+                glass.topAnchor.constraint(equalTo: topAnchor),
+                glass.bottomAnchor.constraint(equalTo: bottomAnchor)
+            ])
+        } else if let effectView = fallbackEffectView {
+            layer?.masksToBounds = true
+            layer?.borderWidth = 1
+            layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
+            addSubview(effectView)
+
+            NSLayoutConstraint.activate([
+                effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
+                effectView.trailingAnchor.constraint(equalTo: trailingAnchor),
+                effectView.topAnchor.constraint(equalTo: topAnchor),
+                effectView.bottomAnchor.constraint(equalTo: bottomAnchor)
+            ])
+        }
 
         iconView.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
         iconView.contentTintColor = .controlAccentColor
@@ -570,26 +736,39 @@ private final class ActionsMenuNSView: NSView {
         stack.alignment = .centerY
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+
+        let contentHost: NSView
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView, let container = glass.contentView {
+            contentHost = container
+        } else {
+            contentHost = self
+        }
+        contentHost.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            effectView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            effectView.topAnchor.constraint(equalTo: topAnchor),
-            effectView.bottomAnchor.constraint(equalTo: bottomAnchor),
-
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12)
+            stack.centerXAnchor.constraint(equalTo: contentHost.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: contentHost.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: contentHost.leadingAnchor, constant: 12),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: contentHost.trailingAnchor, constant: -12)
         ])
 
-        update(title: title, isProcessing: isProcessing, buildMenu: buildMenu)
+        update(
+            title: title,
+            isProcessing: isProcessing,
+            processingTitle: processingTitle,
+            buildMenu: buildMenu,
+            onMenuOpenChanged: onMenuOpenChanged
+        )
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let localPoint = convert(point, from: superview)
+        return bounds.contains(localPoint) ? self : nil
     }
 
     override func updateTrackingAreas() {
@@ -608,26 +787,89 @@ private final class ActionsMenuNSView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
-        layer?.backgroundColor = NSColor.white.withAlphaComponent(0.08).cgColor
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
+            glass.tintColor = FrostedGlassBackground.adaptiveFrostTint(hovered: true)
+        } else {
+            layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
+            layer?.backgroundColor = NSColor.white.withAlphaComponent(0.08).cgColor
+        }
     }
 
     override func mouseExited(with event: NSEvent) {
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
-        layer?.backgroundColor = NSColor.clear.cgColor
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
+            glass.tintColor = FrostedGlassBackground.adaptiveFrostTint(hovered: false)
+        } else {
+            layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
+            layer?.backgroundColor = NSColor.clear.cgColor
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // Claim click so window background drag does not intercept button taps.
     }
 
     override func mouseUp(with event: NSEvent) {
         guard !isProcessing, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        onMenuOpenChanged(true)
+        defer { onMenuOpenChanged(false) }
         let menu = buildMenu()
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -6), in: self)
     }
 
-    func update(title: String, isProcessing: Bool, buildMenu: @escaping () -> NSMenu) {
+    func update(
+        title: String,
+        isProcessing: Bool,
+        processingTitle: String,
+        buildMenu: @escaping () -> NSMenu,
+        onMenuOpenChanged: @escaping (Bool) -> Void
+    ) {
         self.buildMenu = buildMenu
+        self.onMenuOpenChanged = onMenuOpenChanged
         self.isProcessing = isProcessing
-        titleLabel.stringValue = isProcessing ? "Processing…" : title
-        alphaValue = isProcessing ? 0.65 : 1.0
+        titleLabel.stringValue = isProcessing ? processingTitle : title
+        chevronView.isHidden = isProcessing
+        alphaValue = isProcessing ? 0.80 : 1.0
+    }
+}
+
+private struct SquircleInnerGlow: View {
+    let isActive: Bool
+    let tint: Color
+
+    var body: some View {
+        if isActive {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let angle = t.truncatingRemainder(dividingBy: 2.2) / 2.2 * 360.0
+                let breath = 0.5 + 0.5 * sin(t * 2.8)
+
+                ZStack {
+                    tint.opacity(0.05 + 0.045 * breath)
+
+                    AngularGradient(
+                        gradient: Gradient(colors: [
+                            tint.opacity(0.10),
+                            tint.opacity(0.56),
+                            tint.opacity(0.22),
+                            tint.opacity(0.10)
+                        ]),
+                        center: .center
+                    )
+                    .frame(width: 290, height: 290)
+                    .rotationEffect(.degrees(angle))
+                    .frame(width: 196, height: 196)
+                    .mask(
+                        RoundedRectangle(cornerRadius: 44, style: .continuous)
+                            .stroke(lineWidth: 16)
+                            .blur(radius: 10)
+                    )
+                }
+            }
+            .frame(width: 196, height: 196)
+            .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
+            .transition(.opacity)
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -635,8 +877,27 @@ private struct FrostedGlassBackground: NSViewRepresentable {
     let cornerRadius: CGFloat
     let material: NSVisualEffectView.Material
 
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+    static func adaptiveFrostTint(hovered: Bool = false) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            if isDark {
+                return NSColor(calibratedWhite: hovered ? 0.19 : 0.14, alpha: hovered ? 0.60 : 0.56)
+            } else {
+                return NSColor(calibratedWhite: hovered ? 0.99 : 0.95, alpha: hovered ? 0.68 : 0.62)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        if #available(macOS 26.0, *) {
+            let glass = NonHitTestingGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = cornerRadius
+            glass.tintColor = Self.adaptiveFrostTint()
+            return glass
+        }
+
+        let view = NonHitTestingVisualEffectView()
         view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
@@ -647,8 +908,23 @@ private struct FrostedGlassBackground: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = material
-        nsView.layer?.cornerRadius = cornerRadius
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if #available(macOS 26.0, *), let glass = nsView as? NSGlassEffectView {
+            glass.cornerRadius = cornerRadius
+            glass.style = .regular
+            glass.tintColor = Self.adaptiveFrostTint()
+        } else if let effectView = nsView as? NSVisualEffectView {
+            effectView.material = material
+            effectView.layer?.cornerRadius = cornerRadius
+        }
     }
+}
+
+@available(macOS 26.0, *)
+private final class NonHitTestingGlassEffectView: NSGlassEffectView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+private final class NonHitTestingVisualEffectView: NSVisualEffectView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

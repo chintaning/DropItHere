@@ -13,6 +13,8 @@ final class HotKeyManager: @unchecked Sendable {
     func register(preset: HotkeyPreset) {
         unregister()
 
+        guard preset != .disabled else { return }
+
         var eventSpec = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
@@ -50,10 +52,22 @@ final class HotKeyManager: @unchecked Sendable {
         )
 
         let (keyCode, modifiers): (UInt32, UInt32) = switch preset {
+        case .disabled:
+            (0, 0)
         case .optionSpace:
             (UInt32(kVK_Space), UInt32(optionKey))
+        case .optionD:
+            (UInt32(kVK_ANSI_D), UInt32(optionKey))
+        case .controlSpace:
+            (UInt32(kVK_Space), UInt32(controlKey))
+        case .optionShiftSpace:
+            (UInt32(kVK_Space), UInt32(optionKey | shiftKey))
         case .commandShiftD:
             (UInt32(kVK_ANSI_D), UInt32(cmdKey | shiftKey))
+        case .commandControlD:
+            (UInt32(kVK_ANSI_D), UInt32(cmdKey | controlKey))
+        case .controlOptionD:
+            (UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey))
         }
 
         RegisterEventHotKey(

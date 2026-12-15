@@ -8,8 +8,11 @@ import SwiftUI
 struct StackedFilesView: View {
     let items: [ShelfItem]
     let onSingleClick: () -> Void
+    let onMovedOut: ([UUID]) -> Void
+    var onDragModeChanged: ((Bool?) -> Void)? = nil
 
     @State private var thumbnails: [UUID: NSImage] = [:]
+    @State private var isHovered = false
 
     private var visibleStackItems: [ShelfItem] {
         // Show up to 3 most recent cards, with the newest item on top
@@ -26,53 +29,83 @@ struct StackedFilesView: View {
                 )
                 .rotationEffect(.degrees(rotationAngle(forDepth: depth)))
                 .offset(x: offsetX(forDepth: depth), y: offsetY(forDepth: depth))
-                .scaleEffect(1.0 - CGFloat(depth) * 0.04)
+                .scaleEffect(scaleFactor(forDepth: depth))
             }
         }
+        .animation(.spring(response: 0.26, dampingFraction: 0.78), value: isHovered)
         .overlay(alignment: .topTrailing) {
             if items.count > 1 {
                 Text("\(items.count)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.accentColor))
-                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.45), Color.white.opacity(0.14)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.9
+                            )
+                    )
+                    .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
                     .offset(x: 8, y: -8)
+                    .allowsHitTesting(false)
             }
         }
         .overlay {
             StackDragAndClickOverlay(
-                urls: items.map(\.url),
-                onSingleClick: onSingleClick
+                items: items,
+                onSingleClick: onSingleClick,
+                onMovedOut: onMovedOut,
+                onDragModeChanged: { isMove in
+                    if isMove != nil {
+                        isHovered = false
+                    }
+                    onDragModeChanged?(isMove)
+                }
             )
+        }
+        .onHover { hovering in
+            isHovered = hovering
         }
         .task(id: items.map(\.url)) {
             await loadThumbnails()
         }
     }
 
+    private func scaleFactor(forDepth depth: Int) -> CGFloat {
+        if depth == 0 {
+            return isHovered ? 1.035 : 1.0
+        }
+        return 1.0 - CGFloat(depth) * 0.04
+    }
+
     private func rotationAngle(forDepth depth: Int) -> Double {
         switch depth {
         case 0: return 0
-        case 1: return -6
-        default: return 6
+        case 1: return isHovered ? -8.5 : -6
+        default: return isHovered ? 8.5 : 6
         }
     }
 
     private func offsetX(forDepth depth: Int) -> CGFloat {
         switch depth {
         case 0: return 0
-        case 1: return -6
-        default: return 7
+        case 1: return isHovered ? -9 : -6
+        default: return isHovered ? 10 : 7
         }
     }
 
     private func offsetY(forDepth depth: Int) -> CGFloat {
         switch depth {
-        case 0: return 0
-        case 1: return 3
-        default: return 5
+        case 0: return isHovered ? -1.5 : 0
+        case 1: return isHovered ? 2.5 : 3
+        default: return isHovered ? 4.5 : 5
         }
     }
 
@@ -103,7 +136,21 @@ private struct StackCardThumbnail: View {
 
     var body: some View {
         Group {
-            if let image {
+            if item.kind == .webLink {
+                VStack(spacing: 5) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                    if let domain = item.webLinkDomain {
+                        Text(domain)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                .padding(.horizontal, 8)
+            } else if let image {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -135,29 +182,50 @@ private struct StackCardThumbnail: View {
 /// AppKit overlay that distinguishes a single click (opens single-file hover box)
 /// from a drag gesture (starts an NSDraggingSession with all stacked URLs).
 private struct StackDragAndClickOverlay: NSViewRepresentable {
-    let urls: [URL]
+    let items: [ShelfItem]
     let onSingleClick: () -> Void
+    let onMovedOut: ([UUID]) -> Void
+    let onDragModeChanged: ((Bool?) -> Void)?
 
     func makeNSView(context: Context) -> StackDragNSView {
-        StackDragNSView(urls: urls, onSingleClick: onSingleClick)
+        StackDragNSView(
+            items: items,
+            onSingleClick: onSingleClick,
+            onMovedOut: onMovedOut,
+            onDragModeChanged: onDragModeChanged
+        )
     }
 
     func updateNSView(_ nsView: StackDragNSView, context: Context) {
-        nsView.urls = urls
+        nsView.items = items
         nsView.onSingleClick = onSingleClick
+        nsView.onMovedOut = onMovedOut
+        nsView.onDragModeChanged = onDragModeChanged
     }
 }
 
 private final class StackDragNSView: NSView, NSDraggingSource {
-    var urls: [URL]
+    var items: [ShelfItem]
     var onSingleClick: () -> Void
+    var onMovedOut: ([UUID]) -> Void
+    var onDragModeChanged: ((Bool?) -> Void)?
 
     private var mouseDownLocation: NSPoint?
     private var didStartDrag = false
+    private var activeSessionItemIDs: [UUID] = []
+    private var startedWithOption = false
+    private var lastReportedOptionHeld: Bool?
 
-    init(urls: [URL], onSingleClick: @escaping () -> Void) {
-        self.urls = urls
+    init(
+        items: [ShelfItem],
+        onSingleClick: @escaping () -> Void,
+        onMovedOut: @escaping ([UUID]) -> Void,
+        onDragModeChanged: ((Bool?) -> Void)?
+    ) {
+        self.items = items
         self.onSingleClick = onSingleClick
+        self.onMovedOut = onMovedOut
+        self.onDragModeChanged = onDragModeChanged
         super.init(frame: .zero)
     }
 
@@ -167,20 +235,25 @@ private final class StackDragNSView: NSView, NSDraggingSource {
     }
 
     override func mouseDown(with event: NSEvent) {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKey()
         mouseDownLocation = convert(event.locationInWindow, from: nil)
         didStartDrag = false
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !didStartDrag, !urls.isEmpty, let start = mouseDownLocation else { return }
+        guard !didStartDrag, !items.isEmpty, let start = mouseDownLocation else { return }
         let current = convert(event.locationInWindow, from: nil)
         let distance = hypot(current.x - start.x, current.y - start.y)
         guard distance >= 4 else { return }
 
         didStartDrag = true
-        let draggingItems: [NSDraggingItem] = urls.enumerated().map { index, url in
-            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-            let icon = NSWorkspace.shared.icon(forFile: url.path)
+        startedWithOption = event.modifierFlags.contains(.option) || NSEvent.modifierFlags.contains(.option)
+        activeSessionItemIDs = items.map(\.id)
+
+        let draggingItems: [NSDraggingItem] = items.enumerated().map { index, shelfItem in
+            let item = NSDraggingItem(pasteboardWriter: shelfItem.url as NSURL)
+            let icon = NSWorkspace.shared.icon(forFile: shelfItem.url.path)
             let offset = CGFloat(index * 4)
             item.setDraggingFrame(
                 NSRect(x: start.x - 20 + offset, y: start.y - 20 + offset, width: 40, height: 40),
@@ -203,6 +276,36 @@ private final class StackDragNSView: NSView, NSDraggingSource {
         _ session: NSDraggingSession,
         sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
-        .copy
+        let optionHeld = startedWithOption || NSEvent.modifierFlags.contains(.option)
+        reportDragModeIfChanged(optionHeld)
+        return optionHeld ? [.move, .copy] : .copy
+    }
+
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        let optionHeld = startedWithOption || NSEvent.modifierFlags.contains(.option)
+        reportDragModeIfChanged(optionHeld)
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        endedAt screenPoint: NSPoint,
+        operation: NSDragOperation
+    ) {
+        let optionHeld = startedWithOption || NSEvent.modifierFlags.contains(.option)
+        reportDragModeIfChanged(nil)
+        if operation != [], (operation == .move || optionHeld), !activeSessionItemIDs.isEmpty {
+            let ids = activeSessionItemIDs
+            Task { @MainActor [weak self] in
+                self?.onMovedOut(ids)
+            }
+        }
+        activeSessionItemIDs = []
+        startedWithOption = false
+    }
+
+    private func reportDragModeIfChanged(_ optionHeld: Bool?) {
+        guard lastReportedOptionHeld != optionHeld else { return }
+        lastReportedOptionHeld = optionHeld
+        onDragModeChanged?(optionHeld)
     }
 }

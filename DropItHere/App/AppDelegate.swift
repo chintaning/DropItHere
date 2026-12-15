@@ -41,17 +41,21 @@ final class StatusItemDropOverlay: NSView {
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if sender.draggingSource != nil { return [] }
         onDragEntered?()
-        return .copy
+        return NSEvent.modifierFlags.contains(.option) ? .move : .copy
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        .copy
+        if sender.draggingSource != nil { return [] }
+        return NSEvent.modifierFlags.contains(.option) ? .move : .copy
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if sender.draggingSource != nil { return false }
         let pasteboard = sender.draggingPasteboard
-        if ShelfManager.shared.acceptDrop(from: pasteboard) {
+        let moveFiles = NSEvent.modifierFlags.contains(.option)
+        if ShelfManager.shared.acceptDrop(from: pasteboard, moveFiles: moveFiles) {
             onFilesDropped?([])
             return true
         }
@@ -93,19 +97,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "tray.and.arrow.down.fill", accessibilityDescription: "DropItHere")
+            button.image = makeMenuBarIconImage()
+            button.imageScaling = .scaleProportionallyDown
             button.imagePosition = .imageOnly
 
             let dropOverlay = StatusItemDropOverlay(frame: button.bounds)
             dropOverlay.translatesAutoresizingMaskIntoConstraints = false
             dropOverlay.onDragEntered = { [weak self] in
-                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect())
+                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect(), focusPanel: false)
             }
             dropOverlay.onFilesDropped = { [weak self] _ in
-                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect())
+                self?.shelfPanelController?.show(anchorRect: self?.statusItemScreenRect(), focusPanel: true)
             }
             dropOverlay.onLeftClick = { [weak self] in
-                self?.shelfPanelController?.toggle(anchorRect: self?.statusItemScreenRect())
+                self?.shelfPanelController?.toggle(anchorRect: self?.statusItemScreenRect(), focusPanel: true)
             }
             dropOverlay.onRightClick = { [weak self] in
                 self?.showStatusMenu()
@@ -119,6 +124,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ])
         }
         self.statusItem = item
+    }
+
+    private func makeMenuBarIconImage() -> NSImage? {
+        if let menuBarIcon = NSImage(named: "MenuBarIcon") {
+            menuBarIcon.isTemplate = true
+            menuBarIcon.size = NSSize(width: 18, height: 18)
+            return menuBarIcon
+        }
+        return NSImage(systemSymbolName: "tray.and.arrow.down.fill", accessibilityDescription: "DropItHere")
     }
 
     private func statusItemScreenRect() -> NSRect? {
@@ -158,11 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleShelfAction() {
-        shelfPanelController?.toggle()
+        shelfPanelController?.toggle(anchorRect: statusItemScreenRect(), focusPanel: true)
     }
 
     @objc private func pasteToShelfAction() {
-        shelfPanelController?.show()
+        shelfPanelController?.show(anchorRect: statusItemScreenRect(), focusPanel: true)
         ShelfManager.shared.pasteFromClipboard()
     }
 
@@ -176,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupHotKey() {
         hotKeyManager.onHotKeyPressed = { [weak self] in
-            self?.shelfPanelController?.toggle()
+            self?.shelfPanelController?.toggle(focusPanel: true)
         }
         hotKeyManager.register(preset: AppSettings.shared.hotkeyPreset)
         AppSettings.shared.onHotkeyChanged = { [weak self] preset in

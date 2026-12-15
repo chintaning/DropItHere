@@ -87,6 +87,30 @@ final class DropItHereTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testShelfManagerAcceptDropMoveFilesMovesIntoStaging() throws {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        let originalURL = testDir.appendingPathComponent("move-me.txt")
+        try Data("hello move".utf8).write(to: originalURL)
+
+        let filePB = NSPasteboard.withUniqueName()
+        filePB.clearContents()
+        filePB.writeObjects([originalURL as NSURL])
+
+        XCTAssertTrue(manager.acceptDrop(from: filePB, moveFiles: true))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: originalURL.path))
+        let stagedURL = try XCTUnwrap(manager.items.first?.url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stagedURL.path))
+        XCTAssertEqual(manager.items.first?.isTemporary, true)
+    }
+
+    func testHotkeyPresetsIncludeDisabledAndOptions() {
+        XCTAssertTrue(HotkeyPreset.allCases.contains(.disabled))
+        XCTAssertGreaterThanOrEqual(HotkeyPreset.allCases.count, 6)
+        let manager = HotKeyManager()
+        manager.register(preset: .disabled)
+    }
+
     func testTextActionStripsRTFFormatting() async throws {
         let attributed = NSAttributedString(
             string: "Bold Formatted Text",
@@ -199,6 +223,160 @@ final class DropItHereTests: XCTestCase {
         _ = try await moveAction.execute(urls: [sourceFile])
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceFile.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: destFolder.appendingPathComponent("doc-1.txt").path))
+    }
+
+    @MainActor
+    func testDragTransferIndicatorStateTransitions() {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        XCTAssertNil(manager.activeDragIndicator)
+
+        manager.isExternalDragTargeted = true
+        manager.isExternalDragOptionHeld = false
+        XCTAssertEqual(manager.activeDragIndicator, .incomingCopy)
+
+        manager.isExternalDragOptionHeld = true
+        XCTAssertEqual(manager.activeDragIndicator, .incomingMove)
+
+        manager.isExternalDragTargeted = false
+        manager.isExternalDragOptionHeld = false
+        manager.outgoingDragIsMove = false
+        XCTAssertEqual(manager.activeDragIndicator, .outgoingCopy)
+
+        manager.outgoingDragIsMove = true
+        XCTAssertEqual(manager.activeDragIndicator, .outgoingMove)
+
+        manager.clearDragIndicators()
+        XCTAssertNil(manager.activeDragIndicator)
+    }
+
+    @MainActor
+    func testActionMenuStateNotifiesUserInteraction() {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        var interactionCount = 0
+        manager.onUserInteraction = {
+            interactionCount += 1
+        }
+
+        XCTAssertFalse(manager.isActionMenuOpen)
+        manager.setActionMenuOpen(true)
+        XCTAssertTrue(manager.isActionMenuOpen)
+        XCTAssertEqual(interactionCount, 1)
+
+        manager.setActionMenuOpen(false)
+        XCTAssertFalse(manager.isActionMenuOpen)
+        XCTAssertEqual(interactionCount, 2)
+    }
+
+    @MainActor
+    func testShelfItemLinkDomainAndBadgeExtraction() throws {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        let urlPB = NSPasteboard.withUniqueName()
+        urlPB.clearContents()
+        urlPB.setString("https://www.youtube.com/watch?v=dQw4w9WgXcQ", forType: .string)
+
+        XCTAssertTrue(manager.pasteFromClipboard(urlPB))
+        let item = try XCTUnwrap(manager.items.first)
+        XCTAssertEqual(item.displayName, "youtube.com")
+        XCTAssertEqual(item.webLinkDomain, "youtube.com")
+        XCTAssertEqual(item.badgeText, "/watch")
+        XCTAssertEqual(item.webLinkURL?.absoluteString, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    }
+
+    @MainActor
+    func testAppSettingsHapticsPersistence() {
+        let suiteName = "DropItHereTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Expected isolated UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertTrue(settings.enableHaptics)
+
+        settings.enableHaptics = false
+        let reloaded = AppSettings(defaults: defaults)
+        XCTAssertFalse(reloaded.enableHaptics)
+    }
+
+    func testYtDlpProgressLineParsing() {
+        let midLine = "[download]  42.3% of   15.23MiB at    2.10MiB/s ETA 00:04"
+        XCTAssertEqual(LinkDownloadAction.parseProgressPercentage(fromYtDlpLine: midLine) ?? -1, 0.423, accuracy: 0.001)
+
+        let doneLine = "[download] 100% of   15.23MiB in 00:07 at 2.15MiB/s"
+        XCTAssertEqual(LinkDownloadAction.parseProgressPercentage(fromYtDlpLine: doneLine) ?? -1, 1.0, accuracy: 0.001)
+
+        let infoLine = "[download] Destination: video.mp4"
+        XCTAssertNil(LinkDownloadAction.parseProgressPercentage(fromYtDlpLine: infoLine))
+    }
+
+    @MainActor
+    func testShelfManagerActionProgressLifecycle() {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        manager.beginActionProgress(label: "Starting…")
+        XCTAssertTrue(manager.isProcessingAction)
+        XCTAssertNil(manager.actionProgress)
+        XCTAssertEqual(manager.actionProgressLabel, "Starting…")
+
+        manager.updateActionProgress(1.4, label: "Downloading 100%")
+        XCTAssertEqual(manager.actionProgress ?? -1, 1.0, accuracy: 0.001)
+        XCTAssertEqual(manager.actionProgressLabel, "Downloading 100%")
+
+        manager.endActionProgress()
+        XCTAssertFalse(manager.isProcessingAction)
+        XCTAssertNil(manager.actionProgress)
+        XCTAssertNil(manager.actionProgressLabel)
+    }
+
+    @MainActor
+    func testShelfManagerMultiSelectRangeAndSelectAll() throws {
+        let f1 = testDir.appendingPathComponent("a.txt")
+        let f2 = testDir.appendingPathComponent("b.txt")
+        let f3 = testDir.appendingPathComponent("c.txt")
+        try Data("a".utf8).write(to: f1)
+        try Data("b".utf8).write(to: f2)
+        try Data("c".utf8).write(to: f3)
+
+        let manager = ShelfManager(tempStorage: tempStorage)
+        manager.addFiles([f1, f2, f3])
+        XCTAssertEqual(manager.items.count, 3)
+
+        manager.selectItem(manager.items[0], extending: false)
+        manager.selectRange(to: manager.items[2])
+        XCTAssertEqual(manager.selectedItems.count, 3)
+
+        manager.selectItem(manager.items[1], extending: true)
+        XCTAssertEqual(manager.selectedItems.map(\.displayName), ["a.txt", "c.txt"])
+
+        manager.selectAll()
+        XCTAssertEqual(manager.selectedItemIDs.count, 3)
+    }
+
+    @MainActor
+    func testShelfManagerQuickUndoRestoresRemovedAndClearedTempFiles() throws {
+        let manager = ShelfManager(tempStorage: tempStorage)
+        let textPB = NSPasteboard.withUniqueName()
+        textPB.clearContents()
+        textPB.setString("Keep me safe", forType: .string)
+        XCTAssertTrue(manager.pasteFromClipboard(textPB))
+
+        let note = try XCTUnwrap(manager.items.first)
+        manager.removeItem(id: note.id)
+        XCTAssertTrue(manager.items.isEmpty)
+        XCTAssertTrue(manager.canUndo)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: note.url.path))
+
+        XCTAssertTrue(manager.undoLastRemoval())
+        XCTAssertEqual(manager.items.count, 1)
+        XCTAssertEqual(manager.items.first?.id, note.id)
+        XCTAssertFalse(manager.canUndo)
+
+        manager.clearAll()
+        XCTAssertTrue(manager.items.isEmpty)
+        XCTAssertTrue(manager.canUndo)
+
+        XCTAssertTrue(manager.undoLastRemoval())
+        XCTAssertEqual(manager.items.count, 1)
     }
 
     private func createSampleImage(name: String, text: String?) throws -> URL {

@@ -38,6 +38,7 @@ struct SettingsView: View {
 
                 Toggle("Slide down on top-edge / notch drag", isOn: $settings.enableTopEdgeDrag)
                 Toggle("Auto-hide shelf when empty", isOn: $settings.autoHideWhenEmpty)
+                Toggle("Haptic feedback", isOn: $settings.enableHaptics)
             }
 
             Section("Image Compression") {

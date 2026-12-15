@@ -48,6 +48,10 @@ struct ImageAction: DropAction {
     }
 
     func execute(urls: [URL]) async throws -> ActionResult {
+        try await execute(urls: urls, onProgress: nil)
+    }
+
+    func execute(urls: [URL], onProgress: ActionProgressHandler?) async throws -> ActionResult {
         let imageURLs = urls.filter(Self.isImageURL)
         guard !imageURLs.isEmpty else {
             throw DropActionError.unsupportedInput("No supported image files found.")
@@ -57,8 +61,9 @@ struct ImageAction: DropAction {
         var totalOriginalBytes: Int64 = 0
         var totalOutputBytes: Int64 = 0
         var lastBadge: String?
+        let total = Double(imageURLs.count)
 
-        for url in imageURLs {
+        for (index, url) in imageURLs.enumerated() {
             let originalSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             totalOriginalBytes += originalSize
 
@@ -68,6 +73,10 @@ struct ImageAction: DropAction {
 
             outputURLs.append(encodedURL)
             lastBadge = Self.formatSavingsBadge(before: originalSize, after: newSize)
+
+            let progress = Double(index + 1) / total
+            let pct = Int((progress * 100).rounded())
+            onProgress?(progress, "Exporting \(pct)%")
         }
 
         let summaryBadge = outputURLs.count == 1
@@ -86,13 +95,20 @@ struct ImageAction: DropAction {
     }
 
     /// Exports each image into multiple PNG sizes (e.g. 128, 256, 512, 1024px) onto the shelf.
-    func executeMultiSizePNG(urls: [URL], sizes: [Int] = [128, 256, 512, 1024]) async throws -> ActionResult {
+    func executeMultiSizePNG(
+        urls: [URL],
+        sizes: [Int] = [128, 256, 512, 1024],
+        onProgress: ActionProgressHandler? = nil
+    ) async throws -> ActionResult {
         let imageURLs = urls.filter(Self.isImageURL)
         guard !imageURLs.isEmpty else {
             throw DropActionError.unsupportedInput("No supported image files found.")
         }
 
         var produced: [URL] = []
+        let totalSteps = Double(max(imageURLs.count * sizes.count, 1))
+        var completedSteps = 0
+
         for url in imageURLs {
             for size in sizes {
                 let singleAction = ImageAction(
@@ -103,6 +119,10 @@ struct ImageAction: DropAction {
                 )
                 let outURL = try singleAction.encodeImage(at: url, suffix: "-\(size)px")
                 produced.append(outURL)
+                completedSteps += 1
+                let progress = Double(completedSteps) / totalSteps
+                let pct = Int((progress * 100).rounded())
+                onProgress?(progress, "Exporting \(pct)%")
             }
         }
 

@@ -100,6 +100,10 @@ struct VideoAction: DropAction {
     }
 
     func execute(urls: [URL]) async throws -> ActionResult {
+        try await execute(urls: urls, onProgress: nil)
+    }
+
+    func execute(urls: [URL], onProgress: ActionProgressHandler?) async throws -> ActionResult {
         let videoURLs = urls.filter(Self.isVideoURL)
         guard !videoURLs.isEmpty else {
             throw DropActionError.unsupportedInput("No supported video files found.")
@@ -109,12 +113,19 @@ struct VideoAction: DropAction {
         var totalBefore: Int64 = 0
         var totalAfter: Int64 = 0
         var lastBadge: String?
+        let totalCount = Double(videoURLs.count)
+        let verb = format == .m4a ? "Extracting audio" : "Exporting"
+        let progressVerb = format == .m4a ? "Extracting" : "Exporting"
 
-        for url in videoURLs {
+        for (index, url) in videoURLs.enumerated() {
             let beforeSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             totalBefore += beforeSize
 
-            let exportedURL = try await exportVideo(at: url)
+            let exportedURL = try await exportVideo(at: url) { fileProgress in
+                let overall = (Double(index) + fileProgress) / totalCount
+                let pct = Int((overall * 100).rounded())
+                onProgress?(overall, "\(progressVerb) \(pct)%")
+            }
             let afterSize = (try? exportedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             totalAfter += afterSize
 
@@ -122,11 +133,12 @@ struct VideoAction: DropAction {
             lastBadge = ImageAction.formatSavingsBadge(before: beforeSize, after: afterSize)
         }
 
+        onProgress?(1.0, "\(progressVerb) 100%")
+
         let summaryBadge = outputURLs.count == 1
             ? lastBadge
             : ImageAction.formatSavingsBadge(before: totalBefore, after: totalAfter)
 
-        let verb = format == .m4a ? "Extracted audio" : "Exported"
         let message = outputURLs.count == 1
             ? "\(verb): \(outputURLs[0].lastPathComponent) (\(summaryBadge ?? format.rawValue))"
             : "\(verb) \(outputURLs.count) videos (\(summaryBadge ?? format.rawValue))"
@@ -138,7 +150,10 @@ struct VideoAction: DropAction {
         )
     }
 
-    private func exportVideo(at sourceURL: URL) async throws -> URL {
+    private func exportVideo(
+        at sourceURL: URL,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> URL {
         let asset = AVURLAsset(url: sourceURL)
         let desiredPreset = format == .m4a ? AVAssetExportPresetAppleM4A : compression.exportPreset
         let isCompatible = await AVAssetExportSession.compatibility(
@@ -173,7 +188,18 @@ struct VideoAction: DropAction {
         session.outputFileType = outputFileType
         session.shouldOptimizeForNetworkUse = true
 
+        nonisolated(unsafe) let exportSession = session
+        let progressTask = Task {
+            onProgress?(0.0)
+            while !Task.isCancelled {
+                onProgress?(Double(exportSession.progress))
+                try? await Task.sleep(for: .milliseconds(120))
+            }
+        }
+        defer { progressTask.cancel() }
+
         await session.export()
+        progressTask.cancel()
 
         if let error = session.error {
             throw DropActionError.processingFailed("Video export failed: \(error.localizedDescription)")

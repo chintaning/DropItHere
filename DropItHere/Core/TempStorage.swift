@@ -56,6 +56,13 @@ final class TempStorage: @unchecked Sendable {
         return dest
     }
 
+    /// Moves an existing file from its original location into the staging directory.
+    func moveIntoStaging(from sourceURL: URL) throws -> URL {
+        let dest = uniqueURL(for: sourceURL.lastPathComponent)
+        try fileManager.moveItem(at: sourceURL, to: dest)
+        return dest
+    }
+
     /// Deletes a specific file if it lives inside `rootDirectory`.
     func removeIfManaged(_ url: URL) {
         let standardizedRoot = rootDirectory.standardizedFileURL.path

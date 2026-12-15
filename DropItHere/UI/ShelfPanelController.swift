@@ -2,8 +2,30 @@ import AppKit
 import SwiftUI
 
 final class ShelfPanel: NSPanel {
+    var onPasteCommand: (() -> Bool)?
+    var onUndoCommand: (() -> Bool)?
+    var onSelectAllCommand: (() -> Bool)?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if !(firstResponder is NSTextView),
+           event.modifierFlags.contains(.command),
+           let key = event.charactersIgnoringModifiers?.lowercased() {
+            if key == "v", let onPasteCommand, onPasteCommand() {
+                return true
+            }
+            if key == "z", !event.modifierFlags.contains(.shift),
+               let onUndoCommand, onUndoCommand() {
+                return true
+            }
+            if key == "a", let onSelectAllCommand, onSelectAllCommand() {
+                return true
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 @MainActor
@@ -26,7 +48,7 @@ final class ShelfPanelController {
         self.shelfManager = shelfManager
         self.settings = settings
 
-        let panelSize = NSSize(width: 228, height: 312)
+        let panelSize = NSSize(width: 264, height: 348)
         let panel = ShelfPanel(
             contentRect: NSRect(origin: .zero, size: panelSize),
             styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
@@ -35,7 +57,7 @@ final class ShelfPanelController {
         )
         panel.level = .popUpMenu
         panel.isFloatingPanel = true
-        panel.becomesKeyOnlyIfNeeded = true
+        panel.becomesKeyOnlyIfNeeded = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -44,6 +66,20 @@ final class ShelfPanelController {
         panel.hidesOnDeactivate = false
 
         self.panel = panel
+        panel.onPasteCommand = { [weak self, weak shelfManager] in
+            self?.resetInactivityTimer()
+            return shelfManager?.pasteFromClipboard() ?? false
+        }
+        panel.onUndoCommand = { [weak self, weak shelfManager] in
+            self?.resetInactivityTimer()
+            return shelfManager?.undoLastRemoval() ?? false
+        }
+        panel.onSelectAllCommand = { [weak self, weak shelfManager] in
+            guard let shelfManager, !shelfManager.items.isEmpty else { return false }
+            self?.resetInactivityTimer()
+            shelfManager.selectAll()
+            return true
+        }
 
         let rootView = ShelfPanelView(
             shelfManager: shelfManager,
@@ -57,25 +93,47 @@ final class ShelfPanelController {
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.frame = NSRect(origin: .zero, size: panelSize)
         hostingView.autoresizingMask = [.width, .height]
+        hostingView.wantsLayer = true
+        hostingView.layer?.masksToBounds = false
 
         let dropContainer = PanelDropContainerView(frame: NSRect(origin: .zero, size: panelSize))
         dropContainer.autoresizingMask = [.width, .height]
-        dropContainer.onDragTargetedChanged = { [weak self, weak shelfManager] targeted in
+        dropContainer.wantsLayer = true
+        dropContainer.layer?.masksToBounds = false
+        dropContainer.onDragTargetedChanged = { [weak self, weak shelfManager] targeted, optionHeld in
             shelfManager?.isExternalDragTargeted = targeted
+            shelfManager?.isExternalDragOptionHeld = targeted && optionHeld
             if targeted {
+                if self?.settings.enableHaptics == true {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
                 self?.resetInactivityTimer()
             }
         }
-        dropContainer.onPerformDrop = { [weak self, weak shelfManager] pasteboard in
+        dropContainer.onDragOptionChanged = { [weak shelfManager] optionHeld in
+            guard let shelfManager else { return }
+            if !shelfManager.isExternalDragTargeted {
+                shelfManager.isExternalDragTargeted = true
+            }
+            if shelfManager.isExternalDragOptionHeld != optionHeld {
+                shelfManager.isExternalDragOptionHeld = optionHeld
+            }
+        }
+        dropContainer.onPerformDrop = { [weak self, weak shelfManager] pasteboard, moveFiles in
             guard let shelfManager else { return false }
-            let accepted = shelfManager.acceptDrop(from: pasteboard)
+            let accepted = shelfManager.acceptDrop(from: pasteboard, moveFiles: moveFiles)
             if accepted {
-                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+                if self?.settings.enableHaptics == true {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+                }
                 self?.resetInactivityTimer()
             }
             return accepted
         }
         dropContainer.onUserActivity = { [weak self] in
+            self?.resetInactivityTimer()
+        }
+        shelfManager.onUserInteraction = { [weak self] in
             self?.resetInactivityTimer()
         }
         dropContainer.addSubview(hostingView)
@@ -84,15 +142,15 @@ final class ShelfPanelController {
         installKeyMonitor()
     }
 
-    func toggle(on screen: NSScreen? = nil, anchorRect: NSRect? = nil) {
+    func toggle(on screen: NSScreen? = nil, anchorRect: NSRect? = nil, focusPanel: Bool = true) {
         if isVisible {
             hide()
         } else {
-            show(on: screen, anchorRect: anchorRect)
+            show(on: screen, anchorRect: anchorRect, focusPanel: focusPanel)
         }
     }
 
-    func show(on targetScreen: NSScreen? = nil, anchorRect: NSRect? = nil) {
+    func show(on targetScreen: NSScreen? = nil, anchorRect: NSRect? = nil, focusPanel: Bool = false) {
         let screen = targetScreen
             ?? anchorRect.flatMap { rect in NSScreen.screens.first(where: { $0.frame.intersects(rect) }) }
             ?? NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
@@ -113,13 +171,21 @@ final class ShelfPanelController {
         let x = min(max(rawX, minX), maxX)
 
         let visibleTop = screen.visibleFrame.maxY
-        let targetY = visibleTop - panelSize.height - 6
+        let targetY = visibleTop - panelSize.height - 2
         let startY = targetY + 14
+
+        if focusPanel {
+            NSApp.activate(ignoringOtherApps: true)
+        }
 
         if !isVisible {
             panel.setFrameOrigin(NSPoint(x: x, y: startY))
             panel.alphaValue = 0.01
-            panel.orderFrontRegardless()
+            if focusPanel {
+                panel.makeKeyAndOrderFront(nil)
+            } else {
+                panel.orderFrontRegardless()
+            }
             isVisible = true
 
             NSAnimationContext.runAnimationGroup { context in
@@ -131,7 +197,11 @@ final class ShelfPanelController {
         } else {
             panel.setFrameOrigin(NSPoint(x: x, y: targetY))
             panel.alphaValue = 1.0
-            panel.orderFrontRegardless()
+            if focusPanel {
+                panel.makeKeyAndOrderFront(nil)
+            } else {
+                panel.orderFrontRegardless()
+            }
         }
         installOutsideClickMonitors()
         resetInactivityTimer()
@@ -150,10 +220,15 @@ final class ShelfPanelController {
     private func attemptInactivityHide() {
         guard isVisible, !shelfManager.isPinned else { return }
 
-        // Don't hide while the cursor is over the panel or an active menu/popover is open
+        // Don't hide while the cursor is over the panel, an action menu/popover is open,
+        // an external drag is active, or an action is processing.
         let mouseOverPanel = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: -12, dy: -12), false)
         let hasActivePopoverOrMenu = !(panel.childWindows?.isEmpty ?? true)
-        if mouseOverPanel || hasActivePopoverOrMenu || shelfManager.isExternalDragTargeted {
+            || shelfManager.isActionMenuOpen
+        if mouseOverPanel
+            || hasActivePopoverOrMenu
+            || shelfManager.isExternalDragTargeted
+            || shelfManager.isProcessingAction {
             resetInactivityTimer()
             return
         }
@@ -171,6 +246,8 @@ final class ShelfPanelController {
     func hide() {
         guard isVisible else { return }
         isVisible = false
+        shelfManager.isActionMenuOpen = false
+        shelfManager.clearDragIndicators()
         inactivityTask?.cancel()
         inactivityTask = nil
         removeOutsideClickMonitors()
@@ -210,6 +287,25 @@ final class ShelfPanelController {
                event.modifierFlags.contains(.command) {
                 self.resetInactivityTimer()
                 self.shelfManager.pasteFromClipboard()
+                return nil
+            }
+
+            // Cmd + Z -> Undo last removal
+            if event.charactersIgnoringModifiers?.lowercased() == "z",
+               event.modifierFlags.contains(.command),
+               !event.modifierFlags.contains(.shift) {
+                self.resetInactivityTimer()
+                if self.shelfManager.undoLastRemoval() {
+                    return nil
+                }
+            }
+
+            // Cmd + A -> Select all staged items
+            if event.charactersIgnoringModifiers?.lowercased() == "a",
+               event.modifierFlags.contains(.command),
+               !self.shelfManager.items.isEmpty {
+                self.resetInactivityTimer()
+                self.shelfManager.selectAll()
                 return nil
             }
 
@@ -264,16 +360,17 @@ final class ShelfPanelController {
     }
 
     private func handleOutsideClick(locationInScreen: NSPoint, eventWindow: NSWindow?) {
-        guard isVisible, !shelfManager.isPinned else { return }
+        guard isVisible, !shelfManager.isPinned, !shelfManager.isActionMenuOpen else { return }
 
         if let eventWindow {
             if eventWindow === panel { return }
             if panel.childWindows?.contains(eventWindow) == true { return }
+            if eventWindow.className.contains("Menu") { return }
             // Don't double-toggle when clicking the status bar button itself (its overlay handles toggle)
             if eventWindow.className.contains("NSStatusBar") { return }
         }
 
-        if NSMouseInRect(locationInScreen, panel.frame, false) { return }
+        if NSMouseInRect(locationInScreen, panel.frame.insetBy(dx: 28, dy: 20), false) { return }
         if panel.childWindows?.contains(where: { NSMouseInRect(locationInScreen, $0.frame, false) }) == true {
             return
         }
@@ -296,10 +393,14 @@ final class ShelfPanelController {
 
 @MainActor
 private final class PanelDropContainerView: NSView {
-    var onDragTargetedChanged: ((Bool) -> Void)?
-    var onPerformDrop: ((NSPasteboard) -> Bool)?
+    var onDragTargetedChanged: ((Bool, Bool) -> Void)?
+    var onDragOptionChanged: ((Bool) -> Void)?
+    var onPerformDrop: ((NSPasteboard, Bool) -> Bool)?
     var onUserActivity: (() -> Void)?
     private var trackingArea: NSTrackingArea?
+    private var windowDragStartEvent: NSEvent?
+
+    override var mouseDownCanMoveWindow: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -336,6 +437,34 @@ private final class PanelDropContainerView: NSView {
         self.trackingArea = area
     }
 
+    override func mouseDown(with event: NSEvent) {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKey()
+        onUserActivity?()
+        windowDragStartEvent = event
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if let startEvent = windowDragStartEvent {
+            let dx = event.locationInWindow.x - startEvent.locationInWindow.x
+            let dy = event.locationInWindow.y - startEvent.locationInWindow.y
+            if hypot(dx, dy) >= 3 {
+                windowDragStartEvent = nil
+                onUserActivity?()
+                window?.performDrag(with: startEvent)
+                return
+            }
+        }
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        windowDragStartEvent = nil
+        onUserActivity?()
+        super.mouseUp(with: event)
+    }
+
     override func mouseEntered(with event: NSEvent) {
         onUserActivity?()
     }
@@ -349,25 +478,31 @@ private final class PanelDropContainerView: NSView {
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        onDragTargetedChanged?(true)
-        return .copy
+        if sender.draggingSource != nil { return [] }
+        let optionHeld = NSEvent.modifierFlags.contains(.option)
+        onDragTargetedChanged?(true, optionHeld)
+        return optionHeld ? .move : .copy
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        .copy
+        if sender.draggingSource != nil { return [] }
+        let optionHeld = NSEvent.modifierFlags.contains(.option)
+        onDragOptionChanged?(optionHeld)
+        return optionHeld ? .move : .copy
     }
 
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-        onDragTargetedChanged?(false)
+        onDragTargetedChanged?(false, false)
     }
 
     override func draggingEnded(_ sender: any NSDraggingInfo) {
-        onDragTargetedChanged?(false)
+        onDragTargetedChanged?(false, false)
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        onDragTargetedChanged?(false)
-        return onPerformDrop?(sender.draggingPasteboard) ?? false
+        onDragTargetedChanged?(false, false)
+        if sender.draggingSource != nil { return false }
+        let moveFiles = NSEvent.modifierFlags.contains(.option)
+        return onPerformDrop?(sender.draggingPasteboard, moveFiles) ?? false
     }
 }

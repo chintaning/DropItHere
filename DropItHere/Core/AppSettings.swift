@@ -22,15 +22,27 @@ enum ImageOutputFormat: String, CaseIterable, Codable, Identifiable {
 }
 
 enum HotkeyPreset: String, CaseIterable, Codable, Identifiable {
+    case disabled = "disabled"
     case optionSpace = "optionSpace"
+    case optionD = "optionD"
+    case controlSpace = "controlSpace"
+    case optionShiftSpace = "optionShiftSpace"
     case commandShiftD = "commandShiftD"
+    case commandControlD = "commandControlD"
+    case controlOptionD = "controlOptionD"
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
+        case .disabled: return "Off (Disabled)"
         case .optionSpace: return "⌥ + Space"
+        case .optionD: return "⌥ + D"
+        case .controlSpace: return "⌃ + Space"
+        case .optionShiftSpace: return "⌥ + ⇧ + Space"
         case .commandShiftD: return "⌘ + ⇧ + D"
+        case .commandControlD: return "⌘ + ⌃ + D"
+        case .controlOptionD: return "⌃ + ⌥ + D"
         }
     }
 }
@@ -71,6 +83,7 @@ final class AppSettings {
         static let imageQuality = "DropItHere.imageQuality"
         static let autoHideWhenEmpty = "DropItHere.autoHideWhenEmpty"
         static let enableTopEdgeDrag = "DropItHere.enableTopEdgeDrag"
+        static let enableHaptics = "DropItHere.enableHaptics"
         static let folderTransferMode = "DropItHere.folderTransferMode"
         static let pinnedFolders = "DropItHere.pinnedFolders"
         static let launchAtLogin = "DropItHere.launchAtLogin"
@@ -100,6 +113,10 @@ final class AppSettings {
 
     var enableTopEdgeDrag: Bool {
         didSet { defaults.set(enableTopEdgeDrag, forKey: Keys.enableTopEdgeDrag) }
+    }
+
+    var enableHaptics: Bool {
+        didSet { defaults.set(enableHaptics, forKey: Keys.enableHaptics) }
     }
 
     var folderTransferMode: FolderTransferMode {
@@ -137,6 +154,9 @@ final class AppSettings {
 
         let savedTopEdge = defaults.object(forKey: Keys.enableTopEdgeDrag) as? Bool
         self.enableTopEdgeDrag = savedTopEdge ?? true
+
+        let savedHaptics = defaults.object(forKey: Keys.enableHaptics) as? Bool
+        self.enableHaptics = savedHaptics ?? true
 
         let rawTransfer = defaults.string(forKey: Keys.folderTransferMode) ?? FolderTransferMode.copy.rawValue
         self.folderTransferMode = FolderTransferMode(rawValue: rawTransfer) ?? .copy
