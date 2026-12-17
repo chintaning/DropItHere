@@ -128,6 +128,9 @@ struct ShelfPanelView: View {
         .onHover { hovering in
             isSquircleHovered = hovering
         }
+        .onChange(of: showSingleFilesPopover) { _, _ in
+            shelfManager.notifyUserInteraction()
+        }
     }
 
     private var topHoverControls: some View {
@@ -910,12 +913,19 @@ private struct FrostedGlassBackground: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         if #available(macOS 26.0, *), let glass = nsView as? NSGlassEffectView {
-            glass.cornerRadius = cornerRadius
-            glass.style = .regular
-            glass.tintColor = Self.adaptiveFrostTint()
+            if glass.cornerRadius != cornerRadius {
+                glass.cornerRadius = cornerRadius
+            }
+            if glass.style != .regular {
+                glass.style = .regular
+            }
         } else if let effectView = nsView as? NSVisualEffectView {
-            effectView.material = material
-            effectView.layer?.cornerRadius = cornerRadius
+            if effectView.material != material {
+                effectView.material = material
+            }
+            if effectView.layer?.cornerRadius != cornerRadius {
+                effectView.layer?.cornerRadius = cornerRadius
+            }
         }
     }
 }

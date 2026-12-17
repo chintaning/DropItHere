@@ -9,6 +9,11 @@ final class ShelfPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        // Allow edge-parked drawer states to tuck partially off screen edges and above the menu bar.
+        frameRect
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if !(firstResponder is NSTextView),
            event.modifierFlags.contains(.command),
@@ -29,16 +34,91 @@ final class ShelfPanel: NSPanel {
 }
 
 @MainActor
-final class ShelfPanelController {
+final class ShelfPanelController: NSObject, NSWindowDelegate {
+    enum ParkedEdge: Equatable {
+        case left
+        case right
+    }
+
+    struct EdgeDockGeometry: Equatable {
+        let edge: ParkedEdge
+        let openOrigin: NSPoint
+        let tuckedOrigin: NSPoint
+    }
+
+    private struct SlideAnimationState {
+        let generation: Int
+        let moveGeneration: Int?
+        let startOrigin: NSPoint
+        let targetOrigin: NSPoint
+        let startAlpha: CGFloat
+        let targetAlpha: CGFloat
+        let startTime: CFTimeInterval
+        let duration: TimeInterval
+        let curve: SlideCurve
+        let completion: (@MainActor () -> Void)?
+    }
+
+    private enum SlideCurve {
+        case easeOutQuart
+        case easeOutQuint
+        case easeInCubic
+
+        func evaluate(_ progress: Double) -> CGFloat {
+            let t = min(max(progress, 0.0), 1.0)
+            switch self {
+            case .easeOutQuart:
+                let inv = 1.0 - t
+                return CGFloat(1.0 - inv * inv * inv * inv)
+            case .easeOutQuint:
+                let inv = 1.0 - t
+                return CGFloat(1.0 - inv * inv * inv * inv * inv)
+            case .easeInCubic:
+                return CGFloat(t * t * t)
+            }
+        }
+    }
+
+    @MainActor
+    private final class DisplayLinkProxy: NSObject {
+        weak var owner: ShelfPanelController?
+
+        init(owner: ShelfPanelController) {
+            self.owner = owner
+        }
+
+        @objc func step(_ displayLink: CADisplayLink) {
+            owner?.handleSlideDisplayLinkTick()
+        }
+    }
+
     private let panel: ShelfPanel
     private let shelfManager: ShelfManager
     private let settings: AppSettings
     private nonisolated(unsafe) var keyMonitor: Any?
     private nonisolated(unsafe) var globalClickMonitor: Any?
     private nonisolated(unsafe) var localClickMonitor: Any?
+    private nonisolated(unsafe) var slideDisplayLink: CADisplayLink?
+    private var slideState: SlideAnimationState?
+    private var slideGeneration = 0
     private var inactivityTask: Task<Void, Never>?
+    private var userMoveSettlementTask: Task<Void, Never>?
+    private var hoverExitDebounceTask: Task<Void, Never>?
+    private var parkedHoverWatchTask: Task<Void, Never>?
     private let inactivityTimeout: TimeInterval = 8.0
+    private let emptyInactivityTimeout: TimeInterval = 4.5
     private(set) var isVisible = false
+    private(set) var parkedEdge: ParkedEdge?
+    private var parkedOpenOrigin: NSPoint?
+    private(set) var isTuckedInEdge = false
+    private var suppressHoverUntilReentry = false
+    private var isMouseOverTray = false
+    private var isProgrammaticMove = false
+    private var programmaticMoveGeneration = 0
+
+    var isParkedAtEdge: Bool {
+        parkedEdge != nil
+    }
 
     init(
         shelfManager: ShelfManager = .shared,
@@ -64,8 +144,12 @@ final class ShelfPanelController {
         panel.hasShadow = false
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
 
         self.panel = panel
+        super.init()
+        panel.delegate = self
+
         panel.onPasteCommand = { [weak self, weak shelfManager] in
             self?.resetInactivityTimer()
             return shelfManager?.pasteFromClipboard() ?? false
@@ -109,6 +193,7 @@ final class ShelfPanelController {
                 }
                 self?.resetInactivityTimer()
             }
+            self?.updateParkedAppearanceAndTimers()
         }
         dropContainer.onDragOptionChanged = { [weak shelfManager] optionHeld in
             guard let shelfManager else { return }
@@ -128,13 +213,51 @@ final class ShelfPanelController {
                 }
                 self?.resetInactivityTimer()
             }
+            self?.updateParkedAppearanceAndTimers()
             return accepted
+        }
+        dropContainer.onHoverChanged = { [weak self] hovering in
+            guard let self else { return }
+            if hovering {
+                self.hoverExitDebounceTask?.cancel()
+                self.hoverExitDebounceTask = nil
+                if self.suppressHoverUntilReentry {
+                    guard !self.isProgrammaticMove else { return }
+                    self.suppressHoverUntilReentry = false
+                }
+                self.isMouseOverTray = true
+                self.updateParkedAppearanceAndTimers()
+            } else {
+                self.hoverExitDebounceTask?.cancel()
+                self.hoverExitDebounceTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    guard let self, !Task.isCancelled else { return }
+                    let activeOrigin = self.isTuckedInEdge
+                        ? self.panel.frame.origin
+                        : (self.parkedOpenOrigin ?? self.panel.frame.origin)
+                    let activeFrame = NSRect(origin: activeOrigin, size: self.panel.frame.size)
+                    let stillInside = NSMouseInRect(
+                        NSEvent.mouseLocation,
+                        activeFrame.insetBy(dx: 20, dy: 12),
+                        false
+                    )
+                    if !stillInside {
+                        self.suppressHoverUntilReentry = false
+                        self.isMouseOverTray = false
+                        self.updateParkedAppearanceAndTimers()
+                    }
+                }
+            }
         }
         dropContainer.onUserActivity = { [weak self] in
             self?.resetInactivityTimer()
         }
         shelfManager.onUserInteraction = { [weak self] in
             self?.resetInactivityTimer()
+            self?.updateParkedAppearanceAndTimers()
+        }
+        shelfManager.onItemsChanged = { [weak self] in
+            self?.updateParkedAppearanceAndTimers()
         }
         dropContainer.addSubview(hostingView)
 
@@ -151,8 +274,14 @@ final class ShelfPanelController {
     }
 
     func show(on targetScreen: NSScreen? = nil, anchorRect: NSRect? = nil, focusPanel: Bool = false) {
-        let screen = targetScreen
-            ?? anchorRect.flatMap { rect in NSScreen.screens.first(where: { $0.frame.intersects(rect) }) }
+        // If already parked at an edge while holding files, keep its parked position during drag hover
+        if isVisible, isParkedAtEdge, !shelfManager.items.isEmpty, !focusPanel {
+            updateParkedAppearanceAndTimers()
+            return
+        }
+
+        let screen = anchorRect.flatMap { rect in NSScreen.screens.first(where: { $0.frame.intersects(rect) }) }
+            ?? targetScreen
             ?? NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
             ?? NSScreen.main
 
@@ -171,15 +300,26 @@ final class ShelfPanelController {
         let x = min(max(rawX, minX), maxX)
 
         let visibleTop = screen.visibleFrame.maxY
-        let targetY = visibleTop - panelSize.height - 2
+        let targetY = visibleTop - panelSize.height - 10
         let startY = targetY + 14
 
         if focusPanel {
             NSApp.activate(ignoringOtherApps: true)
         }
 
+        parkedEdge = nil
+        parkedOpenOrigin = nil
+        isTuckedInEdge = false
+        suppressHoverUntilReentry = false
+        hoverExitDebounceTask?.cancel()
+        hoverExitDebounceTask = nil
+        let moveGen = beginProgrammaticMove()
+
+        let moveTarget = NSPoint(x: x, y: targetY)
+
         if !isVisible {
-            panel.setFrameOrigin(NSPoint(x: x, y: startY))
+            stopSlideAnimation()
+            panel.setFrame(NSRect(origin: NSPoint(x: x, y: startY), size: panelSize), display: true)
             panel.alphaValue = 0.01
             if focusPanel {
                 panel.makeKeyAndOrderFront(nil)
@@ -188,30 +328,43 @@ final class ShelfPanelController {
             }
             isVisible = true
 
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.18
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().setFrameOrigin(NSPoint(x: x, y: targetY))
-                panel.animator().alphaValue = 1.0
+            endProgrammaticMove(moveGen)
+            animateSlide(
+                to: moveTarget,
+                alpha: 1.0,
+                duration: 0.22,
+                curve: .easeOutQuart,
+                trackAsProgrammatic: true
+            ) { [weak self] in
+                self?.updateParkedAppearanceAndTimers()
             }
         } else {
-            panel.setFrameOrigin(NSPoint(x: x, y: targetY))
+            stopSlideAnimation()
+            panel.setFrame(NSRect(origin: moveTarget, size: panelSize), display: true)
             panel.alphaValue = 1.0
+            endProgrammaticMove(moveGen)
             if focusPanel {
                 panel.makeKeyAndOrderFront(nil)
             } else {
                 panel.orderFrontRegardless()
             }
         }
+        isMouseOverTray = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: 20, dy: 12), false)
         installOutsideClickMonitors()
         resetInactivityTimer()
+        updateParkedAppearanceAndTimers()
     }
 
     func resetInactivityTimer() {
         inactivityTask?.cancel()
         guard isVisible else { return }
+        if isParkedAtEdge, !shelfManager.items.isEmpty {
+            inactivityTask = nil
+            return
+        }
+        let delay = shelfManager.items.isEmpty ? emptyInactivityTimeout : inactivityTimeout
         inactivityTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(self?.inactivityTimeout ?? 8.0))
+            try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
             self?.attemptInactivityHide()
         }
@@ -219,10 +372,13 @@ final class ShelfPanelController {
 
     private func attemptInactivityHide() {
         guard isVisible, !shelfManager.isPinned else { return }
+        if isParkedAtEdge, !shelfManager.items.isEmpty {
+            return
+        }
 
         // Don't hide while the cursor is over the panel, an action menu/popover is open,
         // an external drag is active, or an action is processing.
-        let mouseOverPanel = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: -12, dy: -12), false)
+        let mouseOverPanel = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: -8, dy: -8), false)
         let hasActivePopoverOrMenu = !(panel.childWindows?.isEmpty ?? true)
             || shelfManager.isActionMenuOpen
         if mouseOverPanel
@@ -246,6 +402,16 @@ final class ShelfPanelController {
     func hide() {
         guard isVisible else { return }
         isVisible = false
+        parkedEdge = nil
+        parkedOpenOrigin = nil
+        isTuckedInEdge = false
+        suppressHoverUntilReentry = false
+        isMouseOverTray = false
+        hoverExitDebounceTask?.cancel()
+        hoverExitDebounceTask = nil
+        stopParkedHoverWatch()
+        userMoveSettlementTask?.cancel()
+        userMoveSettlementTask = nil
         shelfManager.isActionMenuOpen = false
         shelfManager.clearDragIndicators()
         inactivityTask?.cancel()
@@ -254,16 +420,396 @@ final class ShelfPanelController {
         let currentOrigin = panel.frame.origin
         let endY = currentOrigin.y + 24
 
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.16
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().setFrameOrigin(NSPoint(x: currentOrigin.x, y: endY))
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.panel.orderOut(nil)
+        animateSlide(
+            to: NSPoint(x: currentOrigin.x, y: endY),
+            alpha: 0.0,
+            duration: 0.16,
+            curve: .easeInCubic,
+            trackAsProgrammatic: true
+        ) { [weak self] in
+            guard let self, !self.isVisible else { return }
+            self.panel.orderOut(nil)
+        }
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard isVisible, !isProgrammaticMove else { return }
+        scheduleUserMoveSettlement()
+    }
+
+    private func beginProgrammaticMove() -> Int {
+        programmaticMoveGeneration += 1
+        isProgrammaticMove = true
+        return programmaticMoveGeneration
+    }
+
+    private func endProgrammaticMove(_ generation: Int) {
+        if programmaticMoveGeneration == generation {
+            isProgrammaticMove = false
+        }
+    }
+
+    private func scheduleUserMoveSettlement() {
+        stopSlideAnimation()
+        if panel.alphaValue < 0.99 {
+            panel.alphaValue = 1.0
+        }
+        parkedEdge = nil
+        parkedOpenOrigin = nil
+        isTuckedInEdge = false
+        suppressHoverUntilReentry = false
+        hoverExitDebounceTask?.cancel()
+        hoverExitDebounceTask = nil
+        stopParkedHoverWatch()
+        userMoveSettlementTask?.cancel()
+        userMoveSettlementTask = Task { [weak self] in
+            var polls = 0
+            while (NSEvent.pressedMouseButtons & 1) != 0 && polls < 600 {
+                try? await Task.sleep(for: .milliseconds(40))
+                if Task.isCancelled { return }
+                polls += 1
             }
-        })
+            try? await Task.sleep(for: .milliseconds(45))
+            guard !Task.isCancelled else { return }
+            self?.userMoveSettlementTask = nil
+            self?.finishUserDragMove()
+        }
+    }
+
+    private func finishUserDragMove() {
+        guard isVisible else { return }
+        let frame = panel.frame
+        let center = NSPoint(x: frame.midX, y: frame.midY)
+        let screen = NSScreen.screens.first(where: { NSMouseInRect(center, $0.frame, false) }) ?? NSScreen.main
+
+        if let screen,
+           let dock = Self.edgeDockGeometry(
+               for: frame,
+               visibleFrame: screen.visibleFrame,
+               hasItems: !shelfManager.items.isEmpty
+           ) {
+            parkedEdge = dock.edge
+            parkedOpenOrigin = dock.openOrigin
+            if !shelfManager.items.isEmpty {
+                // Immediately tuck into the edge (20% peek, semi-transparent) on unclick.
+                suppressHoverUntilReentry = true
+                isMouseOverTray = false
+                updateParkedAppearanceAndTimers()
+                return
+            }
+
+            suppressHoverUntilReentry = false
+            isTuckedInEdge = false
+            animateSlide(
+                to: dock.openOrigin,
+                alpha: 1.0,
+                duration: 0.24,
+                curve: .easeOutQuart,
+                trackAsProgrammatic: true
+            ) { [weak self] in
+                self?.refreshHoverAndAppearanceAfterMove()
+            }
+        } else {
+            parkedEdge = nil
+            parkedOpenOrigin = nil
+            isTuckedInEdge = false
+            suppressHoverUntilReentry = false
+            refreshHoverAndAppearanceAfterMove()
+        }
+    }
+
+    private func refreshHoverAndAppearanceAfterMove() {
+        isMouseOverTray = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: 20, dy: 12), false)
+        updateParkedAppearanceAndTimers()
+        resetInactivityTimer()
+    }
+
+    private func updateParkedAppearanceAndTimers() {
+        guard isVisible, userMoveSettlementTask == nil else { return }
+
+        let hasItems = !shelfManager.items.isEmpty
+        let hasActiveChild = !(panel.childWindows?.isEmpty ?? true)
+        let hoverRect = panel.frame.insetBy(dx: 20, dy: 12)
+        let mouseInsideFrame = NSMouseInRect(NSEvent.mouseLocation, hoverRect, false)
+        if !isProgrammaticMove {
+            if suppressHoverUntilReentry && !mouseInsideFrame {
+                suppressHoverUntilReentry = false
+            }
+            isMouseOverTray = !suppressHoverUntilReentry && mouseInsideFrame
+        }
+        let hoverActive = !suppressHoverUntilReentry && (isMouseOverTray || mouseInsideFrame)
+        let isInteracting = hoverActive
+            || shelfManager.isExternalDragTargeted
+            || shelfManager.outgoingDragIsMove != nil
+            || shelfManager.isActionMenuOpen
+            || shelfManager.isProcessingAction
+            || hasActiveChild
+
+        if let edge = parkedEdge {
+            let openOrigin = parkedOpenOrigin ?? panel.frame.origin
+            let openFrame = NSRect(origin: openOrigin, size: panel.frame.size)
+            let center = NSPoint(x: openFrame.midX, y: openFrame.midY)
+            let screen = NSScreen.screens.first(where: { NSMouseInRect(center, $0.frame, false) }) ?? NSScreen.main
+            let refreshedDock = screen.map {
+                Self.edgeDockGeometry(
+                    forEdge: edge,
+                    panelFrame: openFrame,
+                    visibleFrame: $0.visibleFrame,
+                    hasItems: hasItems
+                )
+            }
+            if let refreshedDock {
+                parkedOpenOrigin = refreshedDock.openOrigin
+            }
+
+            let targetOpenOrigin = refreshedDock?.openOrigin ?? openOrigin
+            let targetTuckedOrigin = refreshedDock?.tuckedOrigin ?? openOrigin
+
+            let shouldTuck = hasItems && !isInteracting
+            let targetOrigin = shouldTuck ? targetTuckedOrigin : targetOpenOrigin
+            let targetAlpha: CGFloat = shouldTuck ? 0.38 : 1.0
+
+            let currentTargetOrigin = slideState?.targetOrigin ?? panel.frame.origin
+            let currentTargetAlpha = slideState?.targetAlpha ?? panel.alphaValue
+            let targetAlreadyActive = slideState != nil
+                && abs(currentTargetOrigin.x - targetOrigin.x) <= 0.5
+                && abs(currentTargetOrigin.y - targetOrigin.y) <= 0.5
+                && abs(currentTargetAlpha - targetAlpha) <= 0.01
+
+            let needsMove = abs(panel.frame.origin.x - targetOrigin.x) > 0.5
+                || abs(panel.frame.origin.y - targetOrigin.y) > 0.5
+            let needsFade = abs(panel.alphaValue - targetAlpha) > 0.01
+
+            isTuckedInEdge = shouldTuck
+
+            if !targetAlreadyActive && (needsMove || needsFade) {
+                animateSlide(
+                    to: needsMove ? targetOrigin : panel.frame.origin,
+                    alpha: targetAlpha,
+                    duration: shouldTuck ? 0.38 : 0.30,
+                    curve: .easeOutQuint,
+                    trackAsProgrammatic: needsMove
+                )
+            }
+
+            if hasItems {
+                inactivityTask?.cancel()
+                inactivityTask = nil
+                startParkedHoverWatchIfNeeded()
+            } else {
+                stopParkedHoverWatch()
+                if inactivityTask == nil {
+                    resetInactivityTimer()
+                }
+            }
+            return
+        }
+
+        stopParkedHoverWatch()
+        let activeTargetAlpha = slideState?.targetAlpha ?? panel.alphaValue
+        if abs(activeTargetAlpha - 1.0) > 0.01 {
+            animateSlide(
+                to: panel.frame.origin,
+                alpha: 1.0,
+                duration: 0.18,
+                curve: .easeOutQuart,
+                trackAsProgrammatic: false
+            )
+        }
+        if inactivityTask == nil {
+            resetInactivityTimer()
+        }
+    }
+
+    private func animateSlide(
+        to targetOrigin: NSPoint,
+        alpha targetAlpha: CGFloat,
+        duration: TimeInterval,
+        curve: SlideCurve,
+        trackAsProgrammatic: Bool,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
+        stopSlideAnimation()
+        slideGeneration += 1
+        let generation = slideGeneration
+        let moveGen = trackAsProgrammatic ? beginProgrammaticMove() : nil
+
+        let startOrigin = panel.frame.origin
+        let startAlpha = panel.alphaValue
+        let state = SlideAnimationState(
+            generation: generation,
+            moveGeneration: moveGen,
+            startOrigin: startOrigin,
+            targetOrigin: targetOrigin,
+            startAlpha: startAlpha,
+            targetAlpha: targetAlpha,
+            startTime: CACurrentMediaTime(),
+            duration: max(duration, 0.01),
+            curve: curve,
+            completion: completion
+        )
+        slideState = state
+
+        let proxy = DisplayLinkProxy(owner: self)
+        let displayLink = panel.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
+        displayLink.add(to: .main, forMode: .common)
+        slideDisplayLink = displayLink
+    }
+
+    private func stopSlideAnimation() {
+        slideDisplayLink?.invalidate()
+        slideDisplayLink = nil
+        if let activeMoveGen = slideState?.moveGeneration {
+            endProgrammaticMove(activeMoveGen)
+        }
+        slideState = nil
+    }
+
+    private func handleSlideDisplayLinkTick() {
+        guard let state = slideState, state.generation == slideGeneration else {
+            stopSlideAnimation()
+            return
+        }
+
+        let elapsed = CACurrentMediaTime() - state.startTime
+        let progress = min(max(elapsed / state.duration, 0.0), 1.0)
+        let eased = state.curve.evaluate(progress)
+
+        let nextX = state.startOrigin.x + (state.targetOrigin.x - state.startOrigin.x) * eased
+        let nextY = state.startOrigin.y + (state.targetOrigin.y - state.startOrigin.y) * eased
+        let nextAlpha = state.startAlpha + (state.targetAlpha - state.startAlpha) * eased
+
+        if abs(panel.alphaValue - nextAlpha) > 0.001 {
+            panel.alphaValue = nextAlpha
+        }
+        let nextOrigin = NSPoint(x: nextX, y: nextY)
+        if abs(panel.frame.origin.x - nextOrigin.x) > 0.05 || abs(panel.frame.origin.y - nextOrigin.y) > 0.05 {
+            panel.setFrame(NSRect(origin: nextOrigin, size: panel.frame.size), display: false)
+        }
+
+        if progress >= 1.0 {
+            panel.alphaValue = state.targetAlpha
+            panel.setFrame(NSRect(origin: state.targetOrigin, size: panel.frame.size), display: false)
+            let completion = state.completion
+            stopSlideAnimation()
+            completion?()
+        }
+    }
+
+    private func startParkedHoverWatchIfNeeded() {
+        guard parkedHoverWatchTask == nil, isVisible, parkedEdge != nil, !shelfManager.items.isEmpty else {
+            return
+        }
+        parkedHoverWatchTask = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(90))
+                guard !Task.isCancelled else { break }
+                guard self.isVisible, self.parkedEdge != nil, !self.shelfManager.items.isEmpty else {
+                    break
+                }
+                if self.isProgrammaticMove || self.userMoveSettlementTask != nil {
+                    continue
+                }
+                let mouseInside = NSMouseInRect(
+                    NSEvent.mouseLocation,
+                    self.panel.frame.insetBy(dx: 20, dy: 12),
+                    false
+                )
+                if self.suppressHoverUntilReentry {
+                    if !mouseInside {
+                        self.suppressHoverUntilReentry = false
+                    }
+                    continue
+                }
+                if mouseInside != self.isMouseOverTray || (self.isTuckedInEdge == mouseInside) {
+                    self.isMouseOverTray = mouseInside
+                    self.updateParkedAppearanceAndTimers()
+                }
+            }
+            self?.parkedHoverWatchTask = nil
+        }
+    }
+
+    private func stopParkedHoverWatch() {
+        parkedHoverWatchTask?.cancel()
+        parkedHoverWatchTask = nil
+    }
+
+    static func edgeDockGeometry(
+        for panelFrame: NSRect,
+        visibleFrame: NSRect,
+        hasItems: Bool,
+        edgeThreshold: CGFloat = 48
+    ) -> EdgeDockGeometry? {
+        let horizontalInset: CGFloat = 34
+
+        let visibleMinX = panelFrame.minX + horizontalInset
+        let visibleMaxX = panelFrame.maxX - horizontalInset
+
+        let leftDist = visibleMinX - visibleFrame.minX
+        let rightDist = visibleFrame.maxX - visibleMaxX
+
+        let nearLeft = leftDist <= edgeThreshold
+        let nearRight = rightDist <= edgeThreshold
+
+        let chosenEdge: ParkedEdge
+        if nearLeft && (!nearRight || leftDist <= rightDist) {
+            chosenEdge = .left
+        } else if nearRight {
+            chosenEdge = .right
+        } else {
+            return nil
+        }
+
+        return edgeDockGeometry(
+            forEdge: chosenEdge,
+            panelFrame: panelFrame,
+            visibleFrame: visibleFrame,
+            hasItems: hasItems
+        )
+    }
+
+    static func edgeDockGeometry(
+        forEdge chosenEdge: ParkedEdge,
+        panelFrame: NSRect,
+        visibleFrame: NSRect,
+        hasItems: Bool
+    ) -> EdgeDockGeometry {
+        let horizontalInset: CGFloat = 34
+        let topInset: CGFloat = 26
+        let squircleWidth: CGFloat = 196
+        let squircleHeight: CGFloat = 196
+        let visibleContentHeight: CGFloat = hasItems ? (squircleHeight + 10 + 34) : squircleHeight
+        let bottomOffsetFromPanelMinY = (panelFrame.height - topInset) - visibleContentHeight
+
+        let edgeMargin: CGFloat = 6
+        let horizontalPeek: CGFloat = (squircleWidth * 0.20).rounded()
+
+        let minClampedX = visibleFrame.minX + edgeMargin - horizontalInset
+        let maxClampedX = visibleFrame.maxX - edgeMargin - (panelFrame.width - horizontalInset)
+
+        let minClampedY = visibleFrame.minY + edgeMargin - bottomOffsetFromPanelMinY
+        let maxClampedY = visibleFrame.maxY - edgeMargin - (panelFrame.height - topInset)
+        let clampedY = min(max(panelFrame.minY, minClampedY), maxClampedY)
+
+        switch chosenEdge {
+        case .left:
+            let openX = minClampedX
+            let tuckedX = visibleFrame.minX + horizontalPeek - (panelFrame.width - horizontalInset)
+            return EdgeDockGeometry(
+                edge: .left,
+                openOrigin: NSPoint(x: openX, y: clampedY),
+                tuckedOrigin: NSPoint(x: tuckedX, y: clampedY)
+            )
+        case .right:
+            let openX = maxClampedX
+            let tuckedX = visibleFrame.maxX - horizontalPeek - horizontalInset
+            return EdgeDockGeometry(
+                edge: .right,
+                openOrigin: NSPoint(x: openX, y: clampedY),
+                tuckedOrigin: NSPoint(x: tuckedX, y: clampedY)
+            )
+        }
     }
 
     private func installKeyMonitor() {
@@ -361,6 +907,7 @@ final class ShelfPanelController {
 
     private func handleOutsideClick(locationInScreen: NSPoint, eventWindow: NSWindow?) {
         guard isVisible, !shelfManager.isPinned, !shelfManager.isActionMenuOpen else { return }
+        if isParkedAtEdge, !shelfManager.items.isEmpty { return }
 
         if let eventWindow {
             if eventWindow === panel { return }
@@ -379,6 +926,7 @@ final class ShelfPanelController {
     }
 
     deinit {
+        slideDisplayLink?.invalidate()
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
         }
@@ -396,6 +944,7 @@ private final class PanelDropContainerView: NSView {
     var onDragTargetedChanged: ((Bool, Bool) -> Void)?
     var onDragOptionChanged: ((Bool) -> Void)?
     var onPerformDrop: ((NSPasteboard, Bool) -> Bool)?
+    var onHoverChanged: ((Bool) -> Void)?
     var onUserActivity: (() -> Void)?
     private var trackingArea: NSTrackingArea?
     private var windowDragStartEvent: NSEvent?
@@ -427,9 +976,10 @@ private final class PanelDropContainerView: NSView {
         if let trackingArea {
             removeTrackingArea(trackingArea)
         }
+        let trackingRect = bounds.insetBy(dx: 20, dy: 12)
         let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+            rect: trackingRect.isEmpty ? bounds : trackingRect,
+            options: [.mouseEnteredAndExited, .activeAlways],
             owner: self,
             userInfo: nil
         )
@@ -466,14 +1016,12 @@ private final class PanelDropContainerView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        onUserActivity?()
-    }
-
-    override func mouseMoved(with event: NSEvent) {
+        onHoverChanged?(true)
         onUserActivity?()
     }
 
     override func mouseExited(with event: NSEvent) {
+        onHoverChanged?(false)
         onUserActivity?()
     }
 

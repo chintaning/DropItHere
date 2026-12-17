@@ -160,12 +160,22 @@ struct ShelfItem: Identifiable, Hashable {
 final class ShelfManager {
     static let shared = ShelfManager()
 
-    var items: [ShelfItem] = []
+    var items: [ShelfItem] = [] {
+        didSet {
+            onItemsChanged?()
+        }
+    }
     var selectedItemIDs: Set<UUID> = []
     var isPinned: Bool = false
     var isExternalDragTargeted: Bool = false
     var isExternalDragOptionHeld: Bool = false
-    var outgoingDragIsMove: Bool?
+    var outgoingDragIsMove: Bool? {
+        didSet {
+            if oldValue != outgoingDragIsMove {
+                onUserInteraction?()
+            }
+        }
+    }
     var isActionMenuOpen: Bool = false
     var isProcessingAction: Bool = false
     var actionProgress: Double?
@@ -174,6 +184,9 @@ final class ShelfManager {
 
     @ObservationIgnored
     var onUserInteraction: (() -> Void)?
+
+    @ObservationIgnored
+    var onItemsChanged: (() -> Void)?
 
     func setActionMenuOpen(_ isOpen: Bool) {
         isActionMenuOpen = isOpen

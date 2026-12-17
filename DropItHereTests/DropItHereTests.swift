@@ -379,6 +379,128 @@ final class DropItHereTests: XCTestCase {
         XCTAssertEqual(manager.items.count, 1)
     }
 
+    @MainActor
+    func testEdgeDockGeometryAndPeekMath() {
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let panelSize = NSSize(width: 264, height: 348)
+
+        // Normal opening directly below menu bar (36pt gap at top) must NOT auto-park
+        let defaultFrame = NSRect(
+            x: 1100,
+            y: visibleFrame.maxY - panelSize.height - 10,
+            width: panelSize.width,
+            height: panelSize.height
+        )
+        XCTAssertNil(
+            ShelfPanelController.edgeDockGeometry(
+                for: defaultFrame,
+                visibleFrame: visibleFrame,
+                hasItems: true
+            )
+        )
+
+        // Dragging against the menu bar (top) or bottom edge must NOT auto-park
+        let bumpedTopFrame = NSRect(
+            x: 600,
+            y: visibleFrame.maxY - panelSize.height,
+            width: panelSize.width,
+            height: panelSize.height
+        )
+        XCTAssertNil(
+            ShelfPanelController.edgeDockGeometry(
+                for: bumpedTopFrame,
+                visibleFrame: visibleFrame,
+                hasItems: true
+            )
+        )
+
+        let nearBottomFrame = NSRect(x: 600, y: -120, width: panelSize.width, height: panelSize.height)
+        XCTAssertNil(
+            ShelfPanelController.edgeDockGeometry(
+                for: nearBottomFrame,
+                visibleFrame: visibleFrame,
+                hasItems: false
+            )
+        )
+
+        // Mid-screen position must NOT park
+        let centerFrame = NSRect(x: 600, y: 300, width: panelSize.width, height: panelSize.height)
+        XCTAssertNil(
+            ShelfPanelController.edgeDockGeometry(
+                for: centerFrame,
+                visibleFrame: visibleFrame,
+                hasItems: true
+            )
+        )
+
+        // Left edge dock: visible right edge peeks ~20% (39pt) inside visibleFrame.minX
+        let nearLeftFrame = NSRect(x: -20, y: 300, width: panelSize.width, height: panelSize.height)
+        let leftDock = ShelfPanelController.edgeDockGeometry(
+            for: nearLeftFrame,
+            visibleFrame: visibleFrame,
+            hasItems: true
+        )
+        XCTAssertEqual(leftDock?.edge, .left)
+        XCTAssertEqual(leftDock?.openOrigin.x, -28)
+        let leftTuckedVisibleMaxX = (leftDock?.tuckedOrigin.x ?? 0) + panelSize.width - 34
+        XCTAssertEqual(leftTuckedVisibleMaxX, 39, accuracy: 1.0)
+
+        // Right edge dock: visible left edge peeks ~20% (39pt) inside visibleFrame.maxX
+        let nearRightFrame = NSRect(x: 1440 - 220, y: 300, width: panelSize.width, height: panelSize.height)
+        let rightDock = ShelfPanelController.edgeDockGeometry(
+            for: nearRightFrame,
+            visibleFrame: visibleFrame,
+            hasItems: true
+        )
+        XCTAssertEqual(rightDock?.edge, .right)
+        XCTAssertEqual(rightDock?.openOrigin.x, 1440 - 6 - (panelSize.width - 34))
+        let rightTuckedVisibleMinX = (rightDock?.tuckedOrigin.x ?? 0) + 34
+        XCTAssertEqual(1440 - rightTuckedVisibleMinX, 39, accuracy: 1.0)
+    }
+
+    @MainActor
+    func testShelfPanelAllowsOffscreenOriginForEdgePeek() async {
+        let panel = ShelfPanel(
+            contentRect: NSRect(x: 200, y: 200, width: 264, height: 348),
+            styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = .popUpMenu
+        panel.isFloatingPanel = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+
+        let tuckedLeft = NSPoint(x: -190, y: 300)
+        panel.setFrame(NSRect(origin: tuckedLeft, size: panel.frame.size), display: false)
+        XCTAssertEqual(panel.frame.origin.x, -190, accuracy: 1.0)
+
+        await NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.08
+            panel.animator().setFrame(
+                NSRect(origin: tuckedLeft, size: panel.frame.size),
+                display: true
+            )
+        }
+        XCTAssertEqual(panel.frame.origin.x, -190, accuracy: 2.0)
+
+        if let visibleMaxX = NSScreen.main?.visibleFrame.maxX {
+            let tuckedRight = NSPoint(x: visibleMaxX - 73, y: 300)
+            panel.setFrame(NSRect(origin: tuckedRight, size: panel.frame.size), display: false)
+            XCTAssertEqual(panel.frame.origin.x, tuckedRight.x, accuracy: 1.0)
+
+            await NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.08
+                panel.animator().setFrame(
+                    NSRect(origin: tuckedRight, size: panel.frame.size),
+                    display: true
+                )
+            }
+            XCTAssertEqual(panel.frame.origin.x, tuckedRight.x, accuracy: 2.0)
+        }
+    }
+
     private func createSampleImage(name: String, text: String?) throws -> URL {
         let size = NSSize(width: 400, height: 140)
         let rep = NSBitmapImageRep(

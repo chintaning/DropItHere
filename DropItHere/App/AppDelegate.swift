@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupHotKey() {
         hotKeyManager.onHotKeyPressed = { [weak self] in
-            self?.shelfPanelController?.toggle(focusPanel: true)
+            self?.shelfPanelController?.toggle(anchorRect: self?.statusItemScreenRect(), focusPanel: true)
         }
         hotKeyManager.register(preset: AppSettings.shared.hotkeyPreset)
         AppSettings.shared.onHotkeyChanged = { [weak self] preset in
@@ -200,7 +200,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupDragMonitor() {
         dragMonitor.onTopEdgeDragDetected = { [weak self] screen in
-            self?.shelfPanelController?.show(on: screen)
+            self?.shelfPanelController?.show(
+                on: screen,
+                anchorRect: self?.statusItemScreenRect(),
+                focusPanel: false
+            )
         }
         dragMonitor.onDragEnded = { [weak self] in
             Task { @MainActor [weak self] in
