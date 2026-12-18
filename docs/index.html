@@ -18,7 +18,7 @@
         <span>DropItHere</span>
       </a>
       <ul class="nav-links">
-        <li><a href="#highlights">Features</a></li>
+        <li><a href="#anchored">Features</a></li>
         <li><a href="#actions">Actions</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li>
@@ -30,9 +30,10 @@
     </nav>
   </header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="hero-copy">
+  <main id="top" class="scrolly-layout">
+    <!-- Left scrolling column: all content -->
+    <div class="story-column">
+      <section class="story-step hero" data-tray-state="empty">
         <div class="version-pill">
           <span class="dot" aria-hidden="true"></span>
           <span id="version-badge">macOS 14+ &middot; v1.3</span>
@@ -75,214 +76,205 @@
             <pre><code>xattr -cr /Applications/DropItHere.app</code></pre>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="hero-stage">
-        <div class="stage-frame" aria-label="Interactive DropItHere tray preview">
-          <div class="stage-toolbar">
-            <div class="stage-controls" role="group" aria-label="Preview tray state">
-              <button type="button" class="chip-btn" data-preview="empty" aria-pressed="true">Drop Zone</button>
-              <button type="button" class="chip-btn" data-preview="stacked" aria-pressed="false">Stacked</button>
-              <button type="button" class="chip-btn" data-preview="edge" aria-pressed="false">Edge Peek</button>
-              <button type="button" class="chip-btn" data-preview="move" aria-pressed="false">&#8997; Move</button>
-            </div>
-            <div class="menubar-tray-icon" aria-hidden="true">
-              <img src="./assets/app-icon.png" alt="" width="15" height="15">
-            </div>
+      <section id="anchored" class="story-step feature-step" data-tray-state="anchored">
+        <span class="step-tag">01 &middot; Summon</span>
+        <h2>Anchored below the menu bar</h2>
+        <p>
+          Drop files directly onto the monochrome menu bar icon, drag near the top edge, or press your custom hotkey (<code>&#8997;+Space</code>, <code>&#8984;+&#8679;+D</code>, or turn it off). Always opens right beneath the menu bar icon without stealing focus.
+        </p>
+      </section>
+
+      <section id="actions" class="story-step feature-step" data-tray-state="stacked">
+        <span class="step-tag">02 &middot; Transform</span>
+        <h2>Stacked shelf &amp; context-aware <code>Actions &#9662;</code></h2>
+        <p>
+          Multiple files stack neatly with a count badge. Click once for individual dragging, or use the smart menu below when all staged items share a type.
+        </p>
+
+        <div class="tabs-shell">
+          <div class="tablist" role="tablist" aria-label="Supported drop actions">
+            <button type="button" role="tab" id="tab-images" aria-selected="true" tabindex="0">Images</button>
+            <button type="button" role="tab" id="tab-videos" aria-selected="false" tabindex="-1">Videos</button>
+            <button type="button" role="tab" id="tab-links" aria-selected="false" tabindex="-1">Links</button>
+            <button type="button" role="tab" id="tab-universal" aria-selected="false" tabindex="-1">Text &amp; Files</button>
           </div>
 
-          <div class="stage-canvas" data-state="empty" id="preview-canvas">
-            <div class="tray-cluster" id="preview-tray">
-              <div class="glass-squircle">
-                <div class="squircle-top-bar" aria-hidden="true">
-                  <!-- Pin outline -->
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5.2 2.5h5.6l-.8 3.6 1.8 2.1v1H4.2v-1L6 6.1 5.2 2.5z"/>
-                    <path d="M8 9.2v4.3"/>
-                  </svg>
-                  <!-- Pasteboard outline -->
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4.5" y="3.2" width="7" height="10" rx="1.6"/>
-                    <rect x="6.5" y="2" width="3" height="2" rx="0.8"/>
-                  </svg>
-                  <span class="spacer"></span>
-                  <!-- Gear outline -->
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="8" cy="8" r="2.2"/>
-                    <path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"/>
-                  </svg>
-                  <!-- Close cross -->
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-                    <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>
-                  </svg>
-                </div>
-
-                <!-- Empty drop well (matches live app state) -->
-                <div class="empty-well" id="preview-empty">
-                  <svg class="tray-arrow-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 2.6v9.2"/>
-                    <path d="M8.5 8.4 12 11.9l3.5-3.5"/>
-                    <path d="M8.2 7.5H6.4a1.8 1.8 0 0 0-1.68 1.15L3 13.3v4.2a2.2 2.2 0 0 0 2.2 2.2h13.6a2.2 2.2 0 0 0 2.2-2.2v-4.2l-1.72-4.65A1.8 1.8 0 0 0 17.6 7.5h-1.8"/>
-                    <path d="M3.1 13.5h5.3l1.15 2.1h4.9l1.15-2.1h5.3"/>
-                  </svg>
-                  <p class="well-title">Drop files here</p>
-                  <p class="well-sub">or press &#8984;V</p>
-                </div>
-
-                <!-- Stacked files view -->
-                <div class="staged-content" id="preview-staged" hidden>
-                  <div class="card-stack" aria-hidden="true">
-                    <div class="mini-card card-back"></div>
-                    <div class="mini-card card-mid"></div>
-                    <div class="mini-card card-front">
-                      <span class="file-ext">PNG</span>
-                      <span class="stack-count">3</span>
-                    </div>
-                  </div>
-                  <p class="tray-caption" id="preview-caption">3 PNGs &middot; 4.2 MB</p>
-                  <span class="mode-badge" id="preview-badge" hidden>&#8997; Move Out</span>
+          <div class="tab-panels">
+            <div role="tabpanel" aria-labelledby="tab-images" tabindex="0">
+              <div class="tab-panel-card">
+                <ul class="capability-list">
+                  <li><strong>Convert:</strong> <code>PNG</code>, <code>JPG</code>, <code>WebP</code>, <code>HEIC</code>, <code>TIFF</code></li>
+                  <li><strong>Resize:</strong> <code>75%</code>, <code>50%</code>, <code>25%</code> or max-dimension PNGs</li>
+                  <li><strong>App Icons:</strong> Multi-size <code>128 / 256 / 512 / 1024px</code> PNG export</li>
+                </ul>
+                <div class="panel-menu-mock" aria-hidden="true">
+                  <div class="menu-row">Compress to WebP (80%)</div>
+                  <div class="menu-row">Convert To &rsaquo; PNG, JPG, HEIC</div>
+                  <div class="menu-row">Export Multi-Size PNGs</div>
                 </div>
               </div>
+            </div>
 
-              <div class="action-pill" id="preview-pill" hidden>
-                <span>Actions</span>
-                <span aria-hidden="true">&#9662;</span>
+            <div role="tabpanel" aria-labelledby="tab-videos" hidden="until-found">
+              <div class="tab-panel-card">
+                <ul class="capability-list">
+                  <li><strong>Compress:</strong> Visually lossless HEVC or compact MP4</li>
+                  <li><strong>Scale:</strong> <code>4K</code>, <code>1080p</code>, <code>720p</code>, <code>540p</code></li>
+                  <li><strong>Convert:</strong> <code>MP4</code>, <code>MOV</code>, <code>M4V</code> &amp; extract <code>M4A</code> audio</li>
+                </ul>
+                <div class="panel-menu-mock" aria-hidden="true">
+                  <div class="menu-row">Compress (Visually Lossless HEVC)</div>
+                  <div class="menu-row">Convert Resolution &rsaquo; 1080p, 720p</div>
+                  <div class="menu-row">Extract Audio (M4A)</div>
+                </div>
+              </div>
+            </div>
+
+            <div role="tabpanel" aria-labelledby="tab-links" hidden="until-found">
+              <div class="tab-panel-card">
+                <ul class="capability-list">
+                  <li><strong>Sites:</strong> YouTube, Instagram, Pinterest &amp; <code>.webloc</code> URLs</li>
+                  <li><strong>Presets:</strong> QuickTime-ready <code>Best / 1080p / 720p MP4</code> or <code>M4A</code></li>
+                  <li><strong>Built-in Setup:</strong> One-click <code>yt-dlp</code> installer in Settings</li>
+                </ul>
+                <div class="panel-menu-mock" aria-hidden="true">
+                  <div class="menu-row">Download Best MP4</div>
+                  <div class="menu-row">Download 1080p MP4</div>
+                  <div class="menu-row">Download Audio Only (M4A)</div>
+                </div>
+              </div>
+            </div>
+
+            <div role="tabpanel" aria-labelledby="tab-universal" hidden="until-found">
+              <div class="tab-panel-card">
+                <ul class="capability-list">
+                  <li><strong>Text:</strong> Strip rich formatting to clean <code>.txt</code> + clipboard</li>
+                  <li><strong>Archives:</strong> Create <code>Smart Zip</code> archives natively</li>
+                  <li><strong>Folders:</strong> One-click Copy or Move to your Pinned Folders</li>
+                </ul>
+                <div class="panel-menu-mock" aria-hidden="true">
+                  <div class="menu-row">Strip Formatting (Plain .txt)</div>
+                  <div class="menu-row">Create Smart Zip Archive</div>
+                  <div class="menu-row">Send to Desktop / Downloads</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section id="highlights" class="section">
-      <div class="feature-grid">
-        <article class="feature-card reveal">
-          <h3>Menu Bar Anchored</h3>
-          <p>Drop onto the icon, drag near the top edge, or press your hotkey (<code>&#8997;+Space</code>).</p>
-        </article>
+      <section id="transfers" class="story-step feature-step" data-tray-state="move">
+        <span class="step-tag">03 &middot; Control</span>
+        <h2>&#8997; Move, Quick Look &amp; Quick Undo</h2>
+        <p>
+          Hold <strong>Option (&#8997;)</strong> while dragging in or out to move files instead of copying. Multi-select with <code>&#8984;A</code> or Shift-click, preview with <strong>Spacebar</strong>, middle-click to remove, and undo with <code>&#8984;Z</code>.
+        </p>
+      </section>
 
-        <article class="feature-card reveal">
-          <h3>Edge Docking</h3>
-          <p>Park on left/right edges at 20% visibility; hover to glide back out smoothly.</p>
-        </article>
+      <section id="edge-docking" class="story-step feature-step" data-tray-state="edge">
+        <span class="step-tag">04 &middot; Tuck Away</span>
+        <h2>Left &amp; right screen-edge docking</h2>
+        <p>
+          Drag the tray with staged items to either side edge and release—it tucks 80% off-screen as a translucent 20% peeking strip. Hover over it to slide smoothly back out at display refresh rate.
+        </p>
+      </section>
 
-        <article class="feature-card reveal">
-          <h3>&#8997; Move &amp; Undo</h3>
-          <p>Multi-select (<code>&#8984;A</code>), Spacebar Quick Look, Option-move, and instant <code>&#8984;Z</code> undo.</p>
-        </article>
+      <section id="faq" class="story-step feature-step" data-tray-state="updated" aria-labelledby="faq-heading">
+        <span class="step-tag">05 &middot; Updates &amp; FAQ</span>
+        <h2 id="faq-heading">In-app updates &amp; answers</h2>
+        <p>
+          Updates from GitHub in place—removing the old bundle while preserving Settings, Pinned Folders, <code>yt-dlp</code>, and staged files on your shelf.
+        </p>
 
-        <article class="feature-card reveal">
-          <h3>In-App Updates</h3>
-          <p>Updates from GitHub in place while preserving Settings, Pinned Folders, and staged files.</p>
-        </article>
-      </div>
-    </section>
+        <div class="faq-list">
+          <details name="faq">
+            <summary>First launch warning ("unidentified developer")</summary>
+            <div class="faq-body">
+              <p>Move to <strong>Applications</strong>, right-click &rarr; <strong>Open</strong> once, or run <code>xattr -cr /Applications/DropItHere.app</code>.</p>
+            </div>
+          </details>
 
-    <section id="actions" class="section">
-      <div class="section-head">
-        <h2>Context-aware <code>Actions &#9662;</code></h2>
-      </div>
+          <details name="faq">
+            <summary>Video link downloads</summary>
+            <div class="faq-body">
+              <p>Open <strong>Settings &rarr; Link Video Downloads</strong> and click <strong>Install yt-dlp</strong>—no Homebrew needed.</p>
+            </div>
+          </details>
 
-      <div class="tabs-shell">
-        <div class="tablist" role="tablist" aria-label="Supported drop actions">
-          <button type="button" role="tab" id="tab-images" aria-selected="true" tabindex="0">Images</button>
-          <button type="button" role="tab" id="tab-videos" aria-selected="false" tabindex="-1">Videos</button>
-          <button type="button" role="tab" id="tab-links" aria-selected="false" tabindex="-1">Links</button>
-          <button type="button" role="tab" id="tab-universal" aria-selected="false" tabindex="-1">Text &amp; Files</button>
+          <details name="faq">
+            <summary>In-app updates &amp; stored data</summary>
+            <div class="faq-body">
+              <p>Use <strong>Settings &rarr; Updates</strong> to install the latest GitHub release cleanly while keeping preferences, pinned folders, <code>yt-dlp</code>, and staged shelf items.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right sticky liquid-glass stage (no top bar) -->
+    <aside class="stage-column" aria-label="Scroll-animated DropItHere preview">
+      <div class="liquid-stage" id="preview-canvas" data-state="empty">
+        <div class="stage-menubar-dot" aria-hidden="true">
+          <img src="./assets/app-icon.png" alt="" width="16" height="16">
         </div>
 
-        <div class="tab-panels">
-          <div role="tabpanel" aria-labelledby="tab-images" tabindex="0">
-            <div class="tab-panel-card">
-              <ul class="capability-list">
-                <li><strong>Convert:</strong> <code>PNG</code>, <code>JPG</code>, <code>WebP</code>, <code>HEIC</code>, <code>TIFF</code></li>
-                <li><strong>Resize:</strong> <code>75%</code>, <code>50%</code>, <code>25%</code> or max-dimension PNGs</li>
-                <li><strong>App Icons:</strong> Multi-size <code>128 / 256 / 512 / 1024px</code> PNG export</li>
-              </ul>
-              <div class="panel-menu-mock" aria-hidden="true">
-                <div class="menu-row">Compress to WebP (80%)</div>
-                <div class="menu-row">Convert To &rsaquo; PNG, JPG, HEIC</div>
-                <div class="menu-row">Export Multi-Size PNGs</div>
+        <div class="tray-cluster" id="preview-tray">
+          <div class="glass-squircle">
+            <div class="squircle-top-bar" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5.2 2.5h5.6l-.8 3.6 1.8 2.1v1H4.2v-1L6 6.1 5.2 2.5z"/>
+                <path d="M8 9.2v4.3"/>
+              </svg>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4.5" y="3.2" width="7" height="10" rx="1.6"/>
+                <rect x="6.5" y="2" width="3" height="2" rx="0.8"/>
+              </svg>
+              <span class="spacer"></span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8" cy="8" r="2.2"/>
+                <path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"/>
+              </svg>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>
+              </svg>
+            </div>
+
+            <div class="empty-well" id="preview-empty">
+              <svg class="tray-arrow-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.6v9.2"/>
+                <path d="M8.5 8.4 12 11.9l3.5-3.5"/>
+                <path d="M8.2 7.5H6.4a1.8 1.8 0 0 0-1.68 1.15L3 13.3v4.2a2.2 2.2 0 0 0 2.2 2.2h13.6a2.2 2.2 0 0 0 2.2-2.2v-4.2l-1.72-4.65A1.8 1.8 0 0 0 17.6 7.5h-1.8"/>
+                <path d="M3.1 13.5h5.3l1.15 2.1h4.9l1.15-2.1h5.3"/>
+              </svg>
+              <p class="well-title">Drop files here</p>
+              <p class="well-sub">or press &#8984;V</p>
+            </div>
+
+            <div class="staged-content" id="preview-staged" hidden>
+              <div class="card-stack" aria-hidden="true">
+                <div class="mini-card card-back"></div>
+                <div class="mini-card card-mid"></div>
+                <div class="mini-card card-front">
+                  <span class="file-ext">PNG</span>
+                  <span class="stack-count">3</span>
+                </div>
               </div>
+              <p class="tray-caption" id="preview-caption">3 PNGs &middot; 4.2 MB</p>
+              <span class="mode-badge" id="preview-badge" hidden>&#8997; Move Out</span>
             </div>
           </div>
 
-          <div role="tabpanel" aria-labelledby="tab-videos" hidden="until-found">
-            <div class="tab-panel-card">
-              <ul class="capability-list">
-                <li><strong>Compress:</strong> Visually lossless HEVC or compact MP4</li>
-                <li><strong>Scale:</strong> <code>4K</code>, <code>1080p</code>, <code>720p</code>, <code>540p</code></li>
-                <li><strong>Convert:</strong> <code>MP4</code>, <code>MOV</code>, <code>M4V</code> &amp; extract <code>M4A</code> audio</li>
-              </ul>
-              <div class="panel-menu-mock" aria-hidden="true">
-                <div class="menu-row">Compress (Visually Lossless HEVC)</div>
-                <div class="menu-row">Convert Resolution &rsaquo; 1080p, 720p</div>
-                <div class="menu-row">Extract Audio (M4A)</div>
-              </div>
-            </div>
+          <div class="action-pill" id="preview-pill" hidden>
+            <span>Actions</span>
+            <span aria-hidden="true">&#9662;</span>
           </div>
 
-          <div role="tabpanel" aria-labelledby="tab-links" hidden="until-found">
-            <div class="tab-panel-card">
-              <ul class="capability-list">
-                <li><strong>Sites:</strong> YouTube, Instagram, Pinterest &amp; <code>.webloc</code> URLs</li>
-                <li><strong>Presets:</strong> QuickTime-ready <code>Best / 1080p / 720p MP4</code> or <code>M4A</code></li>
-                <li><strong>Built-in Setup:</strong> One-click <code>yt-dlp</code> installer in Settings</li>
-              </ul>
-              <div class="panel-menu-mock" aria-hidden="true">
-                <div class="menu-row">Download Best MP4</div>
-                <div class="menu-row">Download 1080p MP4</div>
-                <div class="menu-row">Download Audio Only (M4A)</div>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-universal" hidden="until-found">
-            <div class="tab-panel-card">
-              <ul class="capability-list">
-                <li><strong>Text:</strong> Strip rich formatting to clean <code>.txt</code> + clipboard</li>
-                <li><strong>Archives:</strong> Create <code>Smart Zip</code> archives natively</li>
-                <li><strong>Folders:</strong> One-click Copy or Move to your Pinned Folders</li>
-              </ul>
-              <div class="panel-menu-mock" aria-hidden="true">
-                <div class="menu-row">Strip Formatting (Plain .txt)</div>
-                <div class="menu-row">Create Smart Zip Archive</div>
-                <div class="menu-row">Send to Desktop / Downloads</div>
-              </div>
-            </div>
-          </div>
+          <div class="status-pill" id="preview-status" hidden>Updated to v1.3</div>
         </div>
       </div>
-    </section>
-
-    <section id="faq" class="section" aria-labelledby="faq-heading">
-      <div class="section-head">
-        <h2 id="faq-heading">FAQ</h2>
-      </div>
-
-      <div class="faq-list">
-        <details name="faq">
-          <summary>First launch warning ("unidentified developer")</summary>
-          <div class="faq-body">
-            <p>Move to <strong>Applications</strong>, right-click &rarr; <strong>Open</strong> once, or run <code>xattr -cr /Applications/DropItHere.app</code>.</p>
-          </div>
-        </details>
-
-        <details name="faq">
-          <summary>Video link downloads</summary>
-          <div class="faq-body">
-            <p>Open <strong>Settings &rarr; Link Video Downloads</strong> and click <strong>Install yt-dlp</strong>—no Homebrew needed.</p>
-          </div>
-        </details>
-
-        <details name="faq">
-          <summary>In-app updates &amp; stored data</summary>
-          <div class="faq-body">
-            <p>Use <strong>Settings &rarr; Updates</strong> to install the latest GitHub release cleanly while keeping settings, pinned folders, <code>yt-dlp</code>, and staged shelf items.</p>
-          </div>
-        </details>
-      </div>
-    </section>
+    </aside>
   </main>
 
   <footer class="site-footer">

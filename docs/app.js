@@ -61,43 +61,84 @@ if (tabList && tabs.length > 0) {
   }
 }
 
-// Interactive Hero Preview Controls
+// Scroll-driven state sync for the sticky liquid-glass preview
 const previewCanvas = document.getElementById('preview-canvas');
-const previewButtons = Array.from(document.querySelectorAll('[data-preview]'));
 const previewEmpty = document.getElementById('preview-empty');
 const previewStaged = document.getElementById('preview-staged');
 const previewPill = document.getElementById('preview-pill');
+const previewStatus = document.getElementById('preview-status');
 const previewCaption = document.getElementById('preview-caption');
 const previewBadge = document.getElementById('preview-badge');
+const storySteps = Array.from(document.querySelectorAll('.story-step[data-tray-state]'));
 
-if (previewCanvas && previewButtons.length > 0) {
-  const previewCopy = {
-    stacked: { caption: '3 PNGs \u00B7 4.2 MB', showMove: false },
-    edge: { caption: 'Edge peek \u00B7 Hover to open', showMove: false },
-    move: { caption: 'Hold \u2325 to move files', showMove: true },
-  };
+function applyTrayState(state) {
+  if (!previewCanvas) return;
+  previewCanvas.dataset.state = state;
 
-  for (const button of previewButtons) {
-    button.addEventListener('click', () => {
-      const mode = button.dataset.preview || 'empty';
-      previewCanvas.dataset.state = mode;
+  const isEmptyState = state === 'empty' || state === 'anchored';
+  if (previewEmpty) previewEmpty.hidden = !isEmptyState;
+  if (previewStaged) previewStaged.hidden = isEmptyState;
+  if (previewPill) previewPill.hidden = isEmptyState;
+  if (previewStatus) previewStatus.hidden = state !== 'updated';
+  if (previewBadge) previewBadge.hidden = state !== 'move';
 
-      for (const btn of previewButtons) {
-        btn.setAttribute('aria-pressed', String(btn === button));
+  if (!isEmptyState && previewCaption) {
+    if (state === 'move') {
+      previewCaption.textContent = 'Hold \u2325 to move files';
+    } else if (state === 'edge') {
+      previewCaption.textContent = 'Edge peek \u00B7 Hover to open';
+    } else {
+      previewCaption.textContent = '3 PNGs \u00B7 4.2 MB';
+    }
+  }
+}
+
+if (storySteps.length > 0 && previewCanvas) {
+  applyTrayState('empty');
+
+  const visibleSteps = new Map();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          visibleSteps.set(entry.target, entry.intersectionRatio);
+        } else {
+          visibleSteps.delete(entry.target);
+        }
       }
 
-      const isEmpty = mode === 'empty';
-      if (previewEmpty) previewEmpty.hidden = !isEmpty;
-      if (previewStaged) previewStaged.hidden = isEmpty;
-      if (previewPill) previewPill.hidden = isEmpty;
+      if (visibleSteps.size === 0) return;
 
-      if (!isEmpty && previewCaption && previewCopy[mode]) {
-        previewCaption.textContent = previewCopy[mode].caption;
+      // Pick the step closest to the upper-middle reading band.
+      let bestStep = null;
+      let bestScore = -Infinity;
+      const targetBandY = window.innerHeight * 0.36;
+
+      for (const step of visibleSteps.keys()) {
+        const rect = step.getBoundingClientRect();
+        const centerDist = Math.abs((rect.top + rect.bottom) * 0.5 - targetBandY);
+        const score = -centerDist;
+        if (score > bestScore) {
+          bestScore = score;
+          bestStep = step;
+        }
       }
-      if (!isEmpty && previewBadge && previewCopy[mode]) {
-        previewBadge.hidden = !previewCopy[mode].showMove;
+
+      if (bestStep) {
+        for (const step of storySteps) {
+          step.classList.toggle('is-active', step === bestStep);
+        }
+        applyTrayState(bestStep.dataset.trayState || 'empty');
       }
-    });
+    },
+    {
+      threshold: [0.1, 0.35, 0.6, 0.85],
+      rootMargin: '-14% 0px -24% 0px',
+    }
+  );
+
+  for (const step of storySteps) {
+    observer.observe(step);
   }
 }
 
