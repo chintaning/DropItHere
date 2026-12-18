@@ -424,8 +424,15 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    border-radius: 34px;
+    border-radius: 36px;
     corner-shape: squircle;
+    background-color: rgb(22 22 26 / 0.30);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
   }
 
   .tray-cluster {
@@ -441,12 +448,12 @@
   }
 
   .tray-stage[data-state="edge"] .tray-cluster {
-    transform: translateX(126px);
+    transform: translateX(208px);
     opacity: 0.38;
   }
 
   .tray-stage[data-state="edge"]:hover .tray-cluster {
-    transform: translateX(42px);
+    transform: translateX(44px);
     opacity: 1;
   }
 
