@@ -11,8 +11,8 @@
     --text-secondary: oklch(68% 0.012 250);
     --border-subtle: oklch(34% 0.015 255 / 0.65);
 
-    --brand-accent: oklch(78% 0.13 215);
-    --brand-accent-text: oklch(12% 0.02 250);
+    --brand-accent: oklch(88% 0.006 255);
+    --brand-accent-text: oklch(14% 0.01 255);
 
     --radius-card: 20px;
     --radius-squircle: 36px;
@@ -36,8 +36,8 @@
     color: var(--text-primary);
     background-color: var(--surface-page);
     background-image:
-      radial-gradient(52rem 30rem at 18% -12%, oklch(65% 0.12 225 / 0.12), transparent 65%),
-      radial-gradient(40rem 26rem at 86% 6%, oklch(58% 0.11 265 / 0.09), transparent 60%);
+      radial-gradient(52rem 30rem at 18% -12%, oklch(86% 0.006 255 / 0.08), transparent 65%),
+      radial-gradient(40rem 26rem at 86% 6%, oklch(74% 0.006 255 / 0.06), transparent 60%);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -178,7 +178,7 @@
       inline-size: 7px;
       block-size: 7px;
       border-radius: 50%;
-      background: oklch(74% 0.17 152);
+      background: var(--brand-accent);
     }
   }
 
@@ -351,7 +351,7 @@
     place-items: center;
     overflow: hidden;
     background:
-      radial-gradient(22rem 16rem at 50% 42%, oklch(70% 0.12 220 / 0.14), transparent 70%),
+      radial-gradient(22rem 16rem at 50% 42%, oklch(88% 0.006 255 / 0.10), transparent 70%),
       oklch(10% 0.012 255);
   }
 
@@ -382,7 +382,7 @@
     background: oklch(18% 0.016 255 / 0.78);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
-    border: 1px solid oklch(82% 0.09 215 / 0.38);
+    border: 1px solid oklch(88% 0.006 255 / 0.28);
     box-shadow: 0 20px 44px rgb(0 0 0 / 0.52);
   }
 
@@ -426,7 +426,7 @@
   .card-front {
     display: grid;
     place-items: center;
-    background: linear-gradient(155deg, oklch(72% 0.12 220 / 0.24), oklch(20% 0.016 255));
+    background: linear-gradient(155deg, oklch(88% 0.006 255 / 0.16), oklch(20% 0.016 255));
   }
 
   .file-ext {
