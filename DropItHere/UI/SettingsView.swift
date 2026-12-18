@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings: AppSettings
+    @Bindable var updateManager: UpdateManager = .shared
     @State private var launchError: String?
     @State private var isInstallingYtDlp = false
     @State private var ytDlpInstallError: String?
@@ -137,9 +138,126 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            Section("Updates") {
+                LabeledContent("Current Version", value: updateManager.currentVersionDisplay)
+
+                Toggle("Automatically check for updates", isOn: $settings.automaticallyCheckForUpdates)
+
+                updateStatusContent
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 560)
+        .frame(width: 460, height: 640)
+    }
+
+    @ViewBuilder
+    private var updateStatusContent: some View {
+        switch updateManager.status {
+        case .idle:
+            Button("Check for Updates…") {
+                Task { await updateManager.checkForUpdates(userInitiated: true) }
+            }
+
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Checking GitHub Releases…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+        case let .upToDate(version):
+            HStack {
+                Label("DropItHere v\(version) is up to date", systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+                Spacer()
+                Button("Check Again") {
+                    Task { await updateManager.checkForUpdates(userInitiated: true) }
+                }
+            }
+
+        case let .available(info):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label(
+                        "DropItHere v\(info.version.displayString) is available",
+                        systemImage: "arrow.down.app.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    Spacer()
+                    if info.assetSize > 0 {
+                        Text(ByteCountFormatter.string(fromByteCount: info.assetSize, countStyle: .file))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if !info.releaseNotes.isEmpty {
+                    Text(info.releaseNotes)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(5)
+                }
+
+                Text("Replaces the installed app cleanly while keeping all your settings, pinned folders, yt-dlp setup, and staged files intact.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                HStack {
+                    Button {
+                        Task { await updateManager.installAvailableUpdate() }
+                    } label: {
+                        Label("Install Update & Relaunch", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Link("Release Notes", destination: info.releasePageURL)
+                        .font(.caption)
+                }
+            }
+            .padding(.vertical, 4)
+
+        case let .downloading(progress, version):
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Downloading DropItHere v\(version)…")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(Int((progress * 100).rounded()))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: progress)
+            }
+
+        case let .preparing(stage):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(stage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+        case let .installing(version):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Installing DropItHere v\(version) & relaunching…")
+                    .font(.caption.weight(.medium))
+            }
+
+        case let .failed(message):
+            VStack(alignment: .leading, spacing: 6) {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                Button("Retry Update Check") {
+                    Task { await updateManager.checkForUpdates(userInitiated: true) }
+                }
+            }
+        }
     }
 
     private func installYtDlp() {

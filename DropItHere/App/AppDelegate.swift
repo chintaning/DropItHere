@@ -86,12 +86,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupHotKey()
         setupDragMonitor()
+
+        if let snapshot = UpdateManager.consumePendingShelfSnapshot() {
+            let restored = ShelfManager.shared.restoreFromUpdateSnapshot(snapshot)
+            if restored > 0 || snapshot.isPinned {
+                panelController.show(anchorRect: statusItemScreenRect(), focusPanel: false)
+            }
+        }
+        UpdateManager.shared.performScheduledCheckIfNeeded()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         dragMonitor.stop()
         hotKeyManager.unregister()
-        TempStorage.shared.clearAll()
+        if !UpdateManager.shared.isPreparingUpdateRelaunch {
+            TempStorage.shared.clearAll()
+        }
     }
 
     private func setupStatusItem() {
@@ -156,6 +166,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let updateTitle: String
+        if let available = UpdateManager.shared.status.availableUpdate {
+            updateTitle = "Update Available (v\(available.version.displayString))…"
+        } else {
+            updateTitle = "Check for Updates…"
+        }
+        let updateItem = NSMenuItem(title: updateTitle, action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettingsAction), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -178,6 +198,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func pasteToShelfAction() {
         shelfPanelController?.show(anchorRect: statusItemScreenRect(), focusPanel: true)
         ShelfManager.shared.pasteFromClipboard()
+    }
+
+    @objc private func checkForUpdatesAction() {
+        openSettings()
+        if UpdateManager.shared.status.availableUpdate == nil && !UpdateManager.shared.status.isBusy {
+            Task {
+                await UpdateManager.shared.checkForUpdates(userInitiated: true)
+            }
+        }
     }
 
     @objc private func openSettingsAction() {
@@ -222,7 +251,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let hostingController = NSHostingController(rootView: SettingsView(settings: .shared))
+        let hostingController = NSHostingController(
+            rootView: SettingsView(settings: .shared, updateManager: .shared)
+        )
         let window = NSWindow(contentViewController: hostingController)
         window.title = "DropItHere Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]

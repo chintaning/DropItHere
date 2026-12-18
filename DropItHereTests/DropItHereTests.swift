@@ -501,6 +501,172 @@ final class DropItHereTests: XCTestCase {
         }
     }
 
+    func testAppVersionParsingAndComparison() {
+        let v12 = AppVersion(parsing: "v1.2")
+        let v120 = AppVersion(parsing: "1.2.0")
+        let v13 = AppVersion(parsing: "DropItHere-v1.3")
+        let v110 = AppVersion(parsing: "v1.10")
+
+        XCTAssertEqual(v12, v120)
+        XCTAssertNotNil(v13)
+        XCTAssertNotNil(v110)
+        XCTAssertTrue(v12! < v13!)
+        XCTAssertTrue(v13! < v110!)
+        XCTAssertNil(AppVersion(parsing: "latest"))
+    }
+
+    @MainActor
+    func testParseLatestGitHubReleaseAssetSelectionAndVersionComparison() throws {
+        let releaseJSON = """
+        {
+          "tag_name": "v1.3",
+          "name": "DropItHere v1.3",
+          "body": "Added in-app auto-updater.",
+          "html_url": "https://github.com/chintaning/DropItHere/releases/tag/v1.3",
+          "prerelease": false,
+          "draft": false,
+          "assets": [
+            {
+              "name": "DropItHere-1.3.dmg",
+              "browser_download_url": "https://github.com/chintaning/DropItHere/releases/download/v1.3/DropItHere-1.3.dmg",
+              "size": 3100000
+            },
+            {
+              "name": "Source-Notes.txt",
+              "browser_download_url": "https://github.com/chintaning/DropItHere/releases/download/v1.3/Source-Notes.txt",
+              "size": 500
+            }
+          ]
+        }
+        """
+        let data = try XCTUnwrap(releaseJSON.data(using: .utf8))
+
+        let update = try UpdateManager.parseLatestRelease(from: data, currentVersionString: "1.2")
+        XCTAssertEqual(update?.version.displayString, "1.3")
+        XCTAssertEqual(update?.assetName, "DropItHere-1.3.dmg")
+        XCTAssertEqual(update?.releaseNotes, "Added in-app auto-updater.")
+
+        let sameOrOlder = try UpdateManager.parseLatestRelease(from: data, currentVersionString: "1.3")
+        XCTAssertNil(sameOrOlder)
+
+        // Draft releases must not trigger an update.
+        let draftData = try XCTUnwrap(releaseJSON.replacingOccurrences(of: "\"draft\": false", with: "\"draft\": true").data(using: .utf8))
+        XCTAssertNil(try UpdateManager.parseLatestRelease(from: draftData, currentVersionString: "1.2"))
+    }
+
+    @MainActor
+    func testResolveUpdateInstallLocationsAndSnapshotPersistence() throws {
+        let appsDir = testDir.appendingPathComponent("Applications", isDirectory: true)
+        let installedApp = appsDir.appendingPathComponent("DropItHere.app", isDirectory: true)
+        let directLocations = UpdateManager.resolveInstallLocations(
+            currentBundleURL: installedApp,
+            applicationsDirectory: appsDir
+        )
+        XCTAssertEqual(directLocations.targetAppURL, installedApp.standardizedFileURL)
+        XCTAssertNil(directLocations.extraOldAppToRemoveURL)
+
+        let translocatedApp = testDir
+            .appendingPathComponent("AppTranslocation/ABC/d/DropItHere.app", isDirectory: true)
+        let relocatedLocations = UpdateManager.resolveInstallLocations(
+            currentBundleURL: translocatedApp,
+            applicationsDirectory: appsDir
+        )
+        XCTAssertEqual(relocatedLocations.targetAppURL, installedApp.standardizedFileURL)
+        XCTAssertEqual(relocatedLocations.extraOldAppToRemoveURL, translocatedApp.standardizedFileURL)
+
+        let storageDir = testDir.appendingPathComponent("Staging", isDirectory: true)
+        let tempStorage = TempStorage(rootDirectory: storageDir)
+        let stagedFile = try tempStorage.writeTempFile(data: Data("kept".utf8), filename: "note.txt")
+
+        let sourceManager = ShelfManager(tempStorage: tempStorage)
+        sourceManager.addFiles([stagedFile], badgeText: "Text Snippet", isTemporary: true)
+        sourceManager.isPinned = true
+
+        let snapshot = sourceManager.snapshotForUpdate(targetVersion: "1.3")
+        let snapshotDir = testDir.appendingPathComponent("AppSupport", isDirectory: true)
+        try UpdateManager.savePendingShelfSnapshot(snapshot, in: snapshotDir)
+
+        let loaded = UpdateManager.consumePendingShelfSnapshot(from: snapshotDir)
+        XCTAssertEqual(loaded, snapshot)
+        XCTAssertNil(UpdateManager.consumePendingShelfSnapshot(from: snapshotDir))
+
+        let restoredManager = ShelfManager(tempStorage: tempStorage)
+        let count = restoredManager.restoreFromUpdateSnapshot(try XCTUnwrap(loaded))
+        XCTAssertEqual(count, 1)
+        XCTAssertTrue(restoredManager.isPinned)
+        XCTAssertEqual(restoredManager.items.first?.url, stagedFile.standardizedFileURL)
+    }
+
+    @MainActor
+    func testInstallerShellScriptReplacesAndRemovesOldAppPreservingData() throws {
+        let stagingRoot = testDir.appendingPathComponent("UpdateStaging", isDirectory: true)
+        try FileManager.default.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
+
+        let appsDir = testDir.appendingPathComponent("Applications", isDirectory: true)
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+
+        let targetApp = appsDir.appendingPathComponent("DropItHere.app", isDirectory: true)
+        let stagedApp = stagingRoot.appendingPathComponent("DropItHere.app", isDirectory: true)
+        let extraOldApp = testDir.appendingPathComponent("Downloads/DropItHere.app", isDirectory: true)
+        let backupApp = stagingRoot.appendingPathComponent("DropItHere-Old.app", isDirectory: true)
+        let userDataFile = testDir.appendingPathComponent("UserData/prefs.json")
+
+        for (bundleURL, versionTag) in [
+            (targetApp, "1.2"),
+            (stagedApp, "1.3"),
+            (extraOldApp, "1.1")
+        ] {
+            let contents = bundleURL.appendingPathComponent("Contents", isDirectory: true)
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            try versionTag.write(
+                to: contents.appendingPathComponent("Info.plist"),
+                atomically: true,
+                encoding: .utf8
+            )
+            try "legacy-marker-\(versionTag)".write(
+                to: contents.appendingPathComponent("Marker-\(versionTag).txt"),
+                atomically: true,
+                encoding: .utf8
+            )
+        }
+        try FileManager.default.createDirectory(at: userDataFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "preserved-data".write(to: userDataFile, atomically: true, encoding: .utf8)
+
+        let scriptURL = stagingRoot.appendingPathComponent("apply_update.sh")
+        try UpdateManager.generateInstallerShellScript().write(to: scriptURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            scriptURL.path,
+            "",
+            stagedApp.path,
+            targetApp.path,
+            extraOldApp.path,
+            stagingRoot.path,
+            backupApp.path
+        ]
+        var env = ProcessInfo.processInfo.environment
+        env["OPEN_APP_CMD"] = "noop"
+        process.environment = env
+
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        let updatedVersion = try String(
+            contentsOf: targetApp.appendingPathComponent("Contents/Info.plist"),
+            encoding: .utf8
+        )
+        XCTAssertEqual(updatedVersion, "1.3")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: targetApp.appendingPathComponent("Contents/Marker-1.2.txt").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: extraOldApp.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupApp.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagingRoot.path))
+        XCTAssertEqual(try String(contentsOf: userDataFile, encoding: .utf8), "preserved-data")
+    }
+
     private func createSampleImage(name: String, text: String?) throws -> URL {
         let size = NSSize(width: 400, height: 140)
         let rep = NSBitmapImageRep(

@@ -88,6 +88,8 @@ final class AppSettings {
         static let pinnedFolders = "DropItHere.pinnedFolders"
         static let launchAtLogin = "DropItHere.launchAtLogin"
         static let ytDlpPath = "DropItHere.ytDlpPath"
+        static let automaticallyCheckForUpdates = "DropItHere.automaticallyCheckForUpdates"
+        static let lastUpdateCheckDate = "DropItHere.lastUpdateCheckDate"
     }
 
     private let defaults: UserDefaults
@@ -135,6 +137,20 @@ final class AppSettings {
         didSet { defaults.set(ytDlpPath, forKey: Keys.ytDlpPath) }
     }
 
+    var automaticallyCheckForUpdates: Bool {
+        didSet { defaults.set(automaticallyCheckForUpdates, forKey: Keys.automaticallyCheckForUpdates) }
+    }
+
+    var lastUpdateCheckDate: Date? {
+        didSet {
+            if let lastUpdateCheckDate {
+                defaults.set(lastUpdateCheckDate.timeIntervalSince1970, forKey: Keys.lastUpdateCheckDate)
+            } else {
+                defaults.removeObject(forKey: Keys.lastUpdateCheckDate)
+            }
+        }
+    }
+
     var onHotkeyChanged: ((HotkeyPreset) -> Void)?
 
     init(defaults: UserDefaults = .standard) {
@@ -163,6 +179,15 @@ final class AppSettings {
 
         self.launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         self.ytDlpPath = defaults.string(forKey: Keys.ytDlpPath) ?? ""
+
+        let savedAutoUpdate = defaults.object(forKey: Keys.automaticallyCheckForUpdates) as? Bool
+        self.automaticallyCheckForUpdates = savedAutoUpdate ?? true
+
+        if let timestamp = defaults.object(forKey: Keys.lastUpdateCheckDate) as? Double {
+            self.lastUpdateCheckDate = Date(timeIntervalSince1970: timestamp)
+        } else {
+            self.lastUpdateCheckDate = nil
+        }
 
         if let data = defaults.data(forKey: Keys.pinnedFolders),
            let decoded = try? JSONDecoder().decode([PinnedFolder].self, from: data) {

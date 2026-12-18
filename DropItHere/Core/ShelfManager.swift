@@ -600,4 +600,70 @@ final class ShelfManager {
         guard let data = webloc.data(using: .utf8) else { return nil }
         return try? tempStorage.writeTempFile(data: data, filename: "Link-\(timestamp).webloc")
     }
+
+    /// Captures all currently staged shelf items so they survive an in-app update relaunch.
+    func snapshotForUpdate(targetVersion: String) -> ShelfUpdateSnapshot {
+        ShelfUpdateSnapshot(
+            items: items.map {
+                PersistedShelfItem(
+                    path: $0.url.path,
+                    displayName: $0.displayName,
+                    badgeText: $0.badgeText,
+                    isTemporary: $0.isTemporary,
+                    addedAt: $0.addedAt
+                )
+            },
+            isPinned: isPinned,
+            updatedToVersion: targetVersion
+        )
+    }
+
+    /// Restores shelf items that were staged before an in-app update relaunch.
+    @discardableResult
+    func restoreFromUpdateSnapshot(_ snapshot: ShelfUpdateSnapshot) -> Int {
+        let existing = snapshot.items.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !existing.isEmpty || snapshot.isPinned else {
+            showStatus("Updated to v\(snapshot.updatedToVersion)")
+            return 0
+        }
+
+        var restoredItems: [ShelfItem] = []
+        var seenPaths = Set(items.map(\.url.path))
+        for entry in existing {
+            let url = URL(fileURLWithPath: entry.path).standardizedFileURL
+            guard seenPaths.insert(url.path).inserted else { continue }
+            restoredItems.append(
+                ShelfItem(
+                    url: url,
+                    displayName: entry.displayName,
+                    badgeText: entry.badgeText,
+                    isTemporary: entry.isTemporary,
+                    addedAt: entry.addedAt
+                )
+            )
+        }
+
+        if !restoredItems.isEmpty {
+            items.append(contentsOf: restoredItems)
+        }
+        if snapshot.isPinned {
+            isPinned = true
+        }
+        showStatus("Updated to v\(snapshot.updatedToVersion)")
+        return restoredItems.count
+    }
+}
+
+struct PersistedShelfItem: Codable, Equatable, Sendable {
+    let path: String
+    let displayName: String
+    let badgeText: String?
+    let isTemporary: Bool
+    let addedAt: Date
+}
+
+struct ShelfUpdateSnapshot: Codable, Equatable, Sendable {
+    let items: [PersistedShelfItem]
+    let isPinned: Bool
+    let updatedToVersion: String
 }

@@ -26,6 +26,7 @@
 		DD35D2772A509836C3447843 /* Core/LaunchAtLoginHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEDA41106F3EF38F5310B97C /* Core/LaunchAtLoginHelper.swift */; };
 		E1EA789341FFA552923AC7E7 /* Actions/TextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E65BF89116B74077D953E4 /* Actions/TextAction.swift */; };
 		E5B3382C5149CE334F3793DE /* UI/ShelfPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0409127339F2D0A5234D0022 /* UI/ShelfPanelView.swift */; };
+		4A91B0027F1E4C3D99AA1002 /* Core/UpdateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A91B0017F1E4C3D99AA1001 /* Core/UpdateManager.swift */; };
 		E720163DB730F0D3090E3A45 /* App/AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A714114FFA5004E159DFDC76 /* App/AppDelegate.swift */; };
 		EA47236061587B77AB690C8F /* UI/SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6999CC9E463D840D0B6B3C /* UI/SettingsView.swift */; };
 		F24EA99DCA8BAC51FE9C4F9C /* Resources/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C8DD2B7CA9EC6B8DF862C4D8 /* Resources/Assets.xcassets */; };
@@ -60,6 +61,7 @@
 		C8DD2B7CA9EC6B8DF862C4D8 /* Resources/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 		C96E2D8835C7F4009709413F /* Core/ShelfManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/ShelfManager.swift; sourceTree = "<group>"; };
 		D4B28E717CA5E5EB772562B2 /* Core/HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/HotKeyManager.swift; sourceTree = "<group>"; };
+		4A91B0017F1E4C3D99AA1001 /* Core/UpdateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/UpdateManager.swift; sourceTree = "<group>"; };
 		D9730C12B890D116AC692E1F /* DropItHere.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DropItHere.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DE39B87D2951420693E81A3C /* Actions/VideoAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions/VideoAction.swift; sourceTree = "<group>"; };
 		DF1ADA6F13981E4D2A7F0160 /* UI/StackedFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/StackedFilesView.swift; sourceTree = "<group>"; };
@@ -126,6 +128,7 @@
 				96F10E269C40D68263D7D29C /* Core/DragMonitor.swift */,
 				D4B28E717CA5E5EB772562B2 /* Core/HotKeyManager.swift */,
 				BEDA41106F3EF38F5310B97C /* Core/LaunchAtLoginHelper.swift */,
+				4A91B0017F1E4C3D99AA1001 /* Core/UpdateManager.swift */,
 				8ABB0025C76E6EFCA3D8AA60 /* Actions/ActionProtocol.swift */,
 				6D375E150B36549EC771B805 /* Actions/ImageAction.swift */,
 				DE39B87D2951420693E81A3C /* Actions/VideoAction.swift */,
@@ -260,6 +263,7 @@
 				3A356F7D99A32D22F4898024 /* Core/DragMonitor.swift in Sources */,
 				CE31BCBEE1ABEEFC9B273B6B /* Core/HotKeyManager.swift in Sources */,
 				DD35D2772A509836C3447843 /* Core/LaunchAtLoginHelper.swift in Sources */,
+				4A91B0027F1E4C3D99AA1002 /* Core/UpdateManager.swift in Sources */,
 				D6F00D8DA1B09297CAAE7C5E /* Actions/ActionProtocol.swift in Sources */,
 				152CECACD3EA5FA3EF49D371 /* Actions/ImageAction.swift in Sources */,
 				32B3F73A8A8362BD8B9BABA4 /* Actions/VideoAction.swift in Sources */,
@@ -294,7 +298,7 @@
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DropItHere/Resources/Info.plist;
@@ -302,7 +306,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dropithere.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -316,7 +320,7 @@
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DropItHere/Resources/Info.plist;
@@ -324,7 +328,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dropithere.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
