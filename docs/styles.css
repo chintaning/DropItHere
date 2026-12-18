@@ -212,7 +212,7 @@
   .bottom-glow::after {
     filter: blur(75px);
     background: radial-gradient(
-      ellipse 88% 72% at 50% 98%,
+      ellipse 92% 70% at 50% 54%,
       oklch(98% 0.004 250 / 0.36) 0%,
       oklch(89% 0.006 255 / 0.18) 48%,
       transparent 84%
