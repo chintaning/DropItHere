@@ -4,15 +4,19 @@
   :root {
     color-scheme: dark;
 
-    --surface-page: oklch(11.5% 0.012 255);
-    --surface-card: oklch(15.5% 0.013 255 / 0.85);
-    --surface-elevated: oklch(20% 0.015 255 / 0.92);
+    --surface-page: oklch(10.5% 0.01 255);
+    --surface-card: rgb(28 28 32 / 0.46);
+    --surface-elevated: rgb(36 36 42 / 0.56);
     --text-primary: oklch(95% 0.006 250);
-    --text-secondary: oklch(68% 0.012 250);
-    --border-subtle: oklch(34% 0.015 255 / 0.55);
+    --text-secondary: oklch(72% 0.01 250);
+    --border-subtle: rgb(255 255 255 / 0.13);
 
     --brand-accent: oklch(88% 0.006 255);
     --brand-accent-text: oklch(14% 0.01 255);
+
+    --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='0.065' filter='url(%23n)'/%3E%3C/svg%3E");
+    --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.075) 0%, rgb(255 255 255 / 0.015) 28%, transparent 60%, rgb(255 255 255 / 0.03) 100%);
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(255 255 255 / 0.06), 0 16px 38px rgb(0 0 0 / 0.42);
 
     --radius-squircle: 44px;
     --max-width: 960px;
@@ -77,9 +81,11 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 20;
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    background: oklch(11.5% 0.012 255 / 0.76);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    background-color: rgb(20 20 24 / 0.55);
+    background-image: var(--glass-noise);
+    background-size: 160px 160px;
     border-block-end: 1px solid var(--border-subtle);
   }
 
@@ -138,8 +144,13 @@
   .nav-cta {
     padding: 0.34rem 0.8rem;
     border-radius: 999px;
-    background: var(--surface-elevated);
+    background-color: var(--surface-elevated);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
     color: var(--text-primary);
     font-weight: 500;
   }
@@ -265,8 +276,13 @@
     font-size: 0.76rem;
     font-weight: 600;
     color: var(--text-secondary);
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
     border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
     margin-block-end: 0.9rem;
 
     & .dot {
@@ -338,12 +354,17 @@
 
   .btn-secondary {
     padding: 0.7rem 1rem;
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
     border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-shadow);
     color: var(--text-primary);
 
     &:hover {
-      background: var(--surface-elevated);
+      background-color: var(--surface-elevated);
     }
   }
 
@@ -362,10 +383,15 @@
     max-inline-size: min(390px, 92vw);
     padding: 0;
     border: 1px solid var(--border-subtle);
-    border-radius: 15px;
-    background: oklch(15% 0.014 255);
+    border-radius: 16px;
+    corner-shape: squircle;
+    background-color: rgb(26 26 30 / 0.72);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
     color: var(--text-primary);
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    box-shadow: var(--glass-shadow);
 
     & .tip-popover-inner {
       padding: 1rem 1.1rem;
@@ -431,8 +457,13 @@
     gap: 0.28rem;
     padding: 0.28rem;
     border-radius: 999px;
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
     border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-shadow);
   }
 
   .chip-btn {
@@ -469,18 +500,14 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    background:
-      linear-gradient(
-        180deg,
-        rgb(255 255 255 / 0.045) 0%,
-        rgb(255 255 255 / 0.01) 16%,
-        transparent 50%,
-        rgb(255 255 255 / 0.025) 100%
-      ),
-      #1f1f20;
+    background-color: rgb(28 28 32 / 0.48);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
     box-shadow:
-      0 22px 48px rgb(0 0 0 / 0.58),
-      0 4px 14px rgb(0 0 0 / 0.38);
+      0 24px 52px rgb(0 0 0 / 0.52),
+      0 4px 14px rgb(0 0 0 / 0.32);
   }
 
   .glass-squircle::before {
@@ -581,8 +608,12 @@
     position: absolute;
     inset: 0;
     border-radius: 15px;
-    border: 1px solid var(--border-subtle);
-    background: oklch(24% 0.016 255);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    background-color: rgb(38 38 44 / 0.56);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .card-back {
@@ -649,10 +680,14 @@
     border-radius: 999px;
     font-size: 0.76rem;
     font-weight: 600;
-    color: rgb(255 255 255 / 0.9);
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.06), transparent), #222224;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    box-shadow: 0 10px 24px rgb(0 0 0 / 0.42);
+    color: rgb(255 255 255 / 0.92);
+    background-color: rgb(30 30 35 / 0.54);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgb(255 255 255 / 0.16);
+    box-shadow: var(--glass-shadow);
   }
 
   /* 3 Crisp Horizontal Feature Columns */
@@ -709,8 +744,13 @@
     overflow-x: auto;
     max-inline-size: 100%;
     border-radius: 999px;
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
     border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
     padding: 0.22rem;
   }
 
@@ -744,10 +784,15 @@
   }
 
   .tabs-shell {
-    border-radius: 18px;
+    border-radius: 22px;
     corner-shape: squircle;
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
     border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-shadow);
   }
 
   .tab-panel-card {
@@ -776,10 +821,16 @@
   }
 
   .panel-menu-mock {
-    padding: 0.38rem;
-    border-radius: 12px;
-    background: oklch(11.5% 0.012 255);
+    padding: 0.42rem;
+    border-radius: 14px;
+    corner-shape: squircle;
+    background-color: rgb(22 22 26 / 0.56);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
     border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
     display: grid;
     gap: 0.2rem;
 
@@ -813,9 +864,15 @@
   }
 
   .faq-list details {
-    border-radius: 14px;
+    border-radius: 16px;
+    corner-shape: squircle;
     border: 1px solid var(--border-subtle);
-    background: var(--surface-card);
+    background-color: var(--surface-card);
+    background-image: var(--glass-noise), var(--glass-sheen);
+    background-size: 160px 160px, 100% 100%;
+    backdrop-filter: blur(24px) saturate(145%);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    box-shadow: var(--glass-shadow);
     padding: 0.08rem 0.95rem;
   }
 
