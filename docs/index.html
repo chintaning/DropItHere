@@ -81,17 +81,28 @@
         <div class="stage-frame" aria-label="Interactive DropItHere tray preview">
           <div class="stage-toolbar">
             <div class="stage-controls" role="group" aria-label="Preview tray state">
-              <button type="button" class="chip-btn" data-preview="stacked" aria-pressed="true">Stacked</button>
+              <button type="button" class="chip-btn" data-preview="live" aria-pressed="true">Drop Zone</button>
+              <button type="button" class="chip-btn" data-preview="stacked" aria-pressed="false">Stacked</button>
               <button type="button" class="chip-btn" data-preview="edge" aria-pressed="false">Edge Peek</button>
               <button type="button" class="chip-btn" data-preview="move" aria-pressed="false">&#8997; Move</button>
             </div>
             <div class="menubar-tray-icon" aria-hidden="true">
-              <img src="./assets/app-icon.png" alt="" width="15" height="15" fetchpriority="high">
+              <img src="./assets/app-icon.png" alt="" width="15" height="15">
             </div>
           </div>
 
-          <div class="stage-canvas" data-state="stacked" id="preview-canvas">
-            <div class="tray-cluster" id="preview-tray">
+          <div class="stage-canvas" data-state="live" id="preview-canvas">
+            <img
+              id="preview-screenshot"
+              class="real-screenshot"
+              src="./assets/tray-screenshot.png"
+              alt="DropItHere frosted-glass squircle showing Drop files here or press Command V"
+              width="542"
+              height="516"
+              fetchpriority="high"
+            >
+
+            <div class="tray-cluster" id="preview-tray" hidden>
               <div class="glass-squircle">
                 <div class="squircle-top-bar" aria-hidden="true">
                   <span>&#128204;</span>

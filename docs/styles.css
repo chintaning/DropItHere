@@ -350,9 +350,14 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    background:
-      radial-gradient(22rem 16rem at 50% 42%, oklch(88% 0.006 255 / 0.10), transparent 70%),
-      oklch(10% 0.012 255);
+    background: #161616;
+  }
+
+  .real-screenshot {
+    inline-size: min(252px, 78%);
+    block-size: auto;
+    display: block;
+    user-select: none;
   }
 
   .tray-cluster {
@@ -361,6 +366,11 @@
     align-items: center;
     gap: 10px;
     transition: transform 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.38s ease;
+  }
+
+  .tray-cluster[hidden],
+  .real-screenshot[hidden] {
+    display: none;
   }
 
   .stage-canvas[data-state="edge"] .tray-cluster {

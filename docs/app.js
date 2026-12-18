@@ -64,6 +64,8 @@ if (tabList && tabs.length > 0) {
 // Interactive Hero Preview Controls
 const previewCanvas = document.getElementById('preview-canvas');
 const previewButtons = Array.from(document.querySelectorAll('[data-preview]'));
+const previewScreenshot = document.getElementById('preview-screenshot');
+const previewTray = document.getElementById('preview-tray');
 const previewCaption = document.getElementById('preview-caption');
 const previewBadge = document.getElementById('preview-badge');
 
@@ -76,16 +78,21 @@ if (previewCanvas && previewButtons.length > 0) {
 
   for (const button of previewButtons) {
     button.addEventListener('click', () => {
-      const mode = button.dataset.preview || 'stacked';
+      const mode = button.dataset.preview || 'live';
       previewCanvas.dataset.state = mode;
 
       for (const btn of previewButtons) {
         btn.setAttribute('aria-pressed', String(btn === button));
       }
-      if (previewCaption && previewCopy[mode]) {
+
+      const showLiveShot = mode === 'live';
+      if (previewScreenshot) previewScreenshot.hidden = !showLiveShot;
+      if (previewTray) previewTray.hidden = showLiveShot;
+
+      if (!showLiveShot && previewCaption && previewCopy[mode]) {
         previewCaption.textContent = previewCopy[mode].caption;
       }
-      if (previewBadge && previewCopy[mode]) {
+      if (!showLiveShot && previewBadge && previewCopy[mode]) {
         previewBadge.hidden = !previewCopy[mode].showMove;
       }
     });
