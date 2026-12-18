@@ -64,8 +64,9 @@ if (tabList && tabs.length > 0) {
 // Interactive Hero Preview Controls
 const previewCanvas = document.getElementById('preview-canvas');
 const previewButtons = Array.from(document.querySelectorAll('[data-preview]'));
-const previewScreenshot = document.getElementById('preview-screenshot');
-const previewTray = document.getElementById('preview-tray');
+const previewEmpty = document.getElementById('preview-empty');
+const previewStaged = document.getElementById('preview-staged');
+const previewPill = document.getElementById('preview-pill');
 const previewCaption = document.getElementById('preview-caption');
 const previewBadge = document.getElementById('preview-badge');
 
@@ -78,21 +79,22 @@ if (previewCanvas && previewButtons.length > 0) {
 
   for (const button of previewButtons) {
     button.addEventListener('click', () => {
-      const mode = button.dataset.preview || 'live';
+      const mode = button.dataset.preview || 'empty';
       previewCanvas.dataset.state = mode;
 
       for (const btn of previewButtons) {
         btn.setAttribute('aria-pressed', String(btn === button));
       }
 
-      const showLiveShot = mode === 'live';
-      if (previewScreenshot) previewScreenshot.hidden = !showLiveShot;
-      if (previewTray) previewTray.hidden = showLiveShot;
+      const isEmpty = mode === 'empty';
+      if (previewEmpty) previewEmpty.hidden = !isEmpty;
+      if (previewStaged) previewStaged.hidden = isEmpty;
+      if (previewPill) previewPill.hidden = isEmpty;
 
-      if (!showLiveShot && previewCaption && previewCopy[mode]) {
+      if (!isEmpty && previewCaption && previewCopy[mode]) {
         previewCaption.textContent = previewCopy[mode].caption;
       }
-      if (!showLiveShot && previewBadge && previewCopy[mode]) {
+      if (!isEmpty && previewBadge && previewCopy[mode]) {
         previewBadge.hidden = !previewCopy[mode].showMove;
       }
     });
