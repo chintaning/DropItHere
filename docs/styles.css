@@ -708,13 +708,15 @@
       border-radius: 9px;
       font-size: 0.83rem;
       font-weight: 500;
-      color: var(--text-secondary);
-    }
+      color: var(--text-primary);
+      cursor: default;
+      transition: background-color 0.14s ease, color 0.14s ease;
 
-    & .menu-row:first-child {
-      background: var(--brand-accent);
-      color: var(--brand-accent-text);
-      font-weight: 600;
+      &:hover {
+        background: var(--brand-accent);
+        color: var(--brand-accent-text);
+        font-weight: 600;
+      }
     }
   }
 
