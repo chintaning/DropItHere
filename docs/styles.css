@@ -162,21 +162,22 @@
 
   /* Large fixed bottom radial horizon glow (stays locked during scroll) */
   .bottom-glow {
+  .bottom-glow {
     position: fixed;
-    inset-block-end: -780px;
-    inset-inline: -32vw;
-    block-size: 1400px;
+    inset: auto 0 0;
+    block-size: 74vh;
     pointer-events: none;
     z-index: 0;
-    mask-image: linear-gradient(to top, black 52%, transparent 100%);
+    overflow: hidden;
   }
 
   .bottom-glow-noise {
     position: absolute;
     inset: 0;
     z-index: 2;
-    opacity: 0.09;
+    opacity: 0.085;
     mix-blend-mode: overlay;
+    mask-image: linear-gradient(to top, black 10%, rgb(0 0 0 / 0.45) 55%, transparent 100%);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-repeat: repeat;
     background-size: 180px 180px;
@@ -186,19 +187,19 @@
   .bottom-glow::after {
     content: "";
     position: absolute;
-    inset: 0;
-    border-radius: 50%;
+    inset-block: 8% -24%;
+    inset-inline: -24%;
     will-change: transform, opacity;
   }
 
   .bottom-glow::before {
-    filter: blur(130px);
+    filter: blur(90px);
     background: radial-gradient(
-      ellipse 68% 74% at 50% 42%,
-      oklch(95% 0.005 250 / 0.72) 0%,
-      oklch(88% 0.006 255 / 0.42) 44%,
-      oklch(78% 0.006 255 / 0.16) 68%,
-      transparent 86%
+      ellipse 105% 86% at 50% 96%,
+      oklch(94% 0.005 250 / 0.46) 0%,
+      oklch(86% 0.006 255 / 0.26) 44%,
+      oklch(76% 0.006 255 / 0.10) 72%,
+      transparent 94%
     );
     opacity: 1;
 
@@ -208,15 +209,14 @@
   }
 
   .bottom-glow::after {
-    inset-inline: 10%;
-    filter: blur(105px);
+    filter: blur(75px);
     background: radial-gradient(
-      ellipse 56% 62% at 50% 40%,
-      oklch(98% 0.004 250 / 0.62) 0%,
-      oklch(90% 0.006 255 / 0.28) 46%,
-      transparent 80%
+      ellipse 88% 72% at 50% 98%,
+      oklch(98% 0.004 250 / 0.36) 0%,
+      oklch(89% 0.006 255 / 0.18) 48%,
+      transparent 84%
     );
-    opacity: 0.92;
+    opacity: 0.95;
 
     @media (prefers-reduced-motion: no-preference) {
       animation: glow-drift 19s ease-in-out infinite alternate;
@@ -225,22 +225,22 @@
 
   @keyframes glow-breathe {
     from {
-      transform: translate3d(-3%, 0, 0) scale(0.96, 0.96);
-      opacity: 0.82;
+      transform: translate3d(-2%, 0, 0) scale(0.98, 0.97);
+      opacity: 0.88;
     }
     to {
-      transform: translate3d(3%, 0, 0) scale(1.06, 1.04);
+      transform: translate3d(2%, 0, 0) scale(1.04, 1.03);
       opacity: 1;
     }
   }
 
   @keyframes glow-drift {
     from {
-      transform: translate3d(6%, 0, 0) scale(1.03, 0.97);
-      opacity: 0.7;
+      transform: translate3d(5%, 0, 0) scale(1.02, 0.98);
+      opacity: 0.82;
     }
     to {
-      transform: translate3d(-6%, 0, 0) scale(0.97, 1.04);
+      transform: translate3d(-5%, 0, 0) scale(0.98, 1.03);
       opacity: 1;
     }
   }
