@@ -11,8 +11,28 @@
   <script defer src="./app.js"></script>
 </head>
 <body>
-  <div class="bottom-glow" aria-hidden="true">
-    <div class="bottom-glow-noise"></div>
+  <div class="bg-atmosphere" id="bg-atmosphere" aria-hidden="true">
+    <canvas class="glow-canvas" id="glow-canvas"></canvas>
+    <div class="bottom-glow-fallback">
+      <svg class="glow-fallback-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <filter id="turbulent-displace-fallback" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.0022 0.003" numOctaves="3" seed="7" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="260" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <radialGradient id="glow-grad-a" cx="50%" cy="54%" r="55%">
+            <stop offset="0%" stop-color="#f2f4f8" stop-opacity="0.52" />
+            <stop offset="45%" stop-color="#dcdfe6" stop-opacity="0.28" />
+            <stop offset="74%" stop-color="#c4c8d1" stop-opacity="0.11" />
+            <stop offset="100%" stop-color="#c4c8d1" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <g filter="url(#turbulent-displace-fallback)">
+          <ellipse cx="720" cy="1950" rx="1320" ry="1580" fill="url(#glow-grad-a)" />
+        </g>
+      </svg>
+    </div>
+    <div class="bg-noise"></div>
   </div>
 
   <header class="site-header">
@@ -130,7 +150,7 @@
               </div>
             </div>
 
-            <div class="action-pill" id="preview-pill" hidden>
+            <div class="action-pill" id="preview-pill">
               <span>Actions</span>
               <span aria-hidden="true">&#9662;</span>
             </div>
