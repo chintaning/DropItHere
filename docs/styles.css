@@ -164,7 +164,7 @@
     gap: clamp(2rem, 4vw, 2.75rem);
   }
 
-  /* Evolving blurred light-gray radial horizon glow shifted 300px lower */
+  /* Evolving blurred light-gray radial horizon glow shifted 300px further down */
   .bottom-glow {
     position: fixed;
     inset-block-end: 0;
@@ -173,7 +173,7 @@
     pointer-events: none;
     z-index: 0;
     overflow: hidden;
-    mask-image: linear-gradient(to top, black 38%, transparent 100%);
+    mask-image: linear-gradient(to top, black 48%, transparent 100%);
   }
 
   .bottom-glow-noise {
@@ -197,17 +197,17 @@
 
   .bottom-glow::before {
     inset-inline: -42%;
-    inset-block-end: calc(-50% - 800px);
-    block-size: 215%;
+    inset-block-end: calc(-50% - 1100px);
+    block-size: 258%;
     filter: blur(110px);
     background: radial-gradient(
-      ellipse 68% 72% at 50% 38%,
-      oklch(92% 0.006 255 / 0.48) 0%,
-      oklch(85% 0.006 255 / 0.26) 42%,
-      oklch(76% 0.006 255 / 0.09) 68%,
+      ellipse 70% 72% at 50% 24%,
+      oklch(95% 0.005 250 / 0.68) 0%,
+      oklch(88% 0.006 255 / 0.38) 40%,
+      oklch(78% 0.006 255 / 0.14) 66%,
       transparent 84%
     );
-    opacity: 0.94;
+    opacity: 1;
 
     @media (prefers-reduced-motion: no-preference) {
       animation: glow-breathe 14s ease-in-out infinite alternate;
@@ -216,16 +216,16 @@
 
   .bottom-glow::after {
     inset-inline: -25%;
-    inset-block-end: calc(-55% - 800px);
-    block-size: 195%;
+    inset-block-end: calc(-55% - 1100px);
+    block-size: 238%;
     filter: blur(90px);
     background: radial-gradient(
-      ellipse 60% 68% at 50% 36%,
-      oklch(96% 0.005 250 / 0.40) 0%,
-      oklch(88% 0.006 255 / 0.18) 46%,
+      ellipse 62% 68% at 50% 22%,
+      oklch(98% 0.004 250 / 0.58) 0%,
+      oklch(90% 0.006 255 / 0.26) 44%,
       transparent 80%
     );
-    opacity: 0.85;
+    opacity: 0.92;
 
     @media (prefers-reduced-motion: no-preference) {
       animation: glow-drift 19s ease-in-out infinite alternate;
@@ -235,7 +235,7 @@
   @keyframes glow-breathe {
     from {
       transform: translate3d(-3%, 4%, 0) scale(0.96, 0.94);
-      opacity: 0.68;
+      opacity: 0.8;
     }
     to {
       transform: translate3d(3%, -4%, 0) scale(1.08, 1.14);
@@ -246,11 +246,11 @@
   @keyframes glow-drift {
     from {
       transform: translate3d(7%, 2%, 0) scale(1.05, 0.95);
-      opacity: 0.55;
+      opacity: 0.68;
     }
     to {
       transform: translate3d(-7%, -6%, 0) scale(0.95, 1.12);
-      opacity: 0.9;
+      opacity: 1;
     }
   }
 
