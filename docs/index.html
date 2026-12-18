@@ -14,12 +14,11 @@
   <header class="site-header">
     <nav class="nav-inner" aria-label="Primary navigation">
       <a class="brand" href="#top">
-        <img src="./assets/app-icon.png" alt="" width="26" height="26" fetchpriority="high">
+        <img src="./assets/app-icon.png" alt="" width="24" height="24" fetchpriority="high">
         <span>DropItHere</span>
       </a>
       <ul class="nav-links">
-        <li><a href="#bento">Features</a></li>
-        <li><a href="#actions-tile">Actions</a></li>
+        <li><a href="#actions">Actions</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li>
           <a class="nav-cta" href="https://github.com/chintaning/DropItHere/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -30,54 +29,56 @@
     </nav>
   </header>
 
-  <main id="top">
-    <!-- Centered Editorial Hero + Interactive Floating Tray -->
-    <section class="hero">
-      <div class="version-pill">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="version-badge">macOS 14+ &middot; v1.3</span>
-      </div>
+  <main id="top" class="micro-container">
+    <!-- Compact Fold Hero -->
+    <section class="micro-hero">
+      <div class="hero-copy">
+        <div class="version-pill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="version-badge">macOS 14+ &middot; v1.3</span>
+        </div>
 
-      <h1>A floating pocket for your Mac.</h1>
+        <h1>A floating pocket for your Mac.</h1>
 
-      <p class="hero-lead">
-        Hold files across Spaces, convert images &amp; videos in one click, or park your tray smoothly on the edge—without ever stealing focus.
-      </p>
+        <p class="hero-lead">
+          Stage files across Spaces, transform media in one click, or park on your screen edge—without stealing focus.
+        </p>
 
-      <div class="hero-actions">
-        <a
-          id="download-cta"
-          class="btn-primary"
-          href="https://github.com/chintaning/DropItHere/releases/latest/download/DropItHere-1.3.dmg"
-        >
-          <span>Download for macOS</span>
-          <span class="btn-sub" id="download-version-label">v1.3 DMG</span>
-        </a>
+        <div class="hero-actions">
+          <a
+            id="download-cta"
+            class="btn-primary"
+            href="https://github.com/chintaning/DropItHere/releases/latest/download/DropItHere-1.3.dmg"
+          >
+            <span>Download for macOS</span>
+            <span class="btn-sub" id="download-version-label">v1.3 DMG</span>
+          </a>
 
-        <a
-          class="btn-secondary"
-          href="https://github.com/chintaning/DropItHere"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub
-        </a>
+          <a
+            class="btn-secondary"
+            href="https://github.com/chintaning/DropItHere"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
 
-        <button type="button" class="btn-ghost" popovertarget="install-popover">
-          First launch
-        </button>
-      </div>
+          <button type="button" class="btn-ghost" popovertarget="install-popover">
+            First launch
+          </button>
+        </div>
 
-      <div id="install-popover" class="tip-popover" popover="auto">
-        <div class="tip-popover-inner">
-          <p class="tip-title">Ad-hoc signed app</p>
-          <p>Move to <strong>Applications</strong>, right-click &rarr; <strong>Open</strong> once, or run:</p>
-          <pre><code>xattr -cr /Applications/DropItHere.app</code></pre>
+        <div id="install-popover" class="tip-popover" popover="auto">
+          <div class="tip-popover-inner">
+            <p class="tip-title">Ad-hoc signed app</p>
+            <p>Move to <strong>Applications</strong>, right-click &rarr; <strong>Open</strong> once, or run:</p>
+            <pre><code>xattr -cr /Applications/DropItHere.app</code></pre>
+          </div>
         </div>
       </div>
 
-      <!-- Pure Floating Squircle Stage (no outer box / no top bar) -->
-      <div class="hero-showcase">
+      <!-- Pure Floating Squircle (zero outer box) -->
+      <div class="hero-visual">
         <div class="tray-stage" id="preview-canvas" data-state="empty">
           <div class="tray-cluster" id="preview-tray">
             <div class="glass-squircle">
@@ -141,180 +142,118 @@
       </div>
     </section>
 
-    <!-- Bento Grid -->
-    <section id="bento" class="bento-section" aria-label="Core features">
-      <div class="bento-grid">
-        <!-- Tile 1: Menu Bar + Hotkeys -->
-        <article class="bento-card span-3 reveal">
-          <div class="bento-visual menubar-scene" aria-hidden="true">
-            <div class="mini-menubar">
-              <span class="mb-dot"></span>
-              <span class="mb-spacer"></span>
-              <img src="./assets/app-icon.png" alt="" width="15" height="15">
-              <span class="mb-time">9:41</span>
-            </div>
-            <div class="mb-anchored-card"></div>
-            <div class="keycap-row">
-              <kbd>&#8997;</kbd><kbd>Space</kbd>
-              <span class="key-sep">or</span>
-              <kbd>&#8984;</kbd><kbd>&#8679;</kbd><kbd>D</kbd>
-            </div>
-          </div>
-          <div class="bento-copy">
-            <h2>Menu bar anchored</h2>
-            <p>Drop files on the icon, drag near the top edge, or press your hotkey to summon right below the menu bar.</p>
-          </div>
-        </article>
-
-        <!-- Tile 2: Interactive Hover-to-Peek Edge Docking -->
-        <article class="bento-card span-3 bento-edge-card reveal">
-          <div class="bento-visual edge-scene" aria-hidden="true">
-            <span class="edge-hint">Hover to slide out</span>
-            <div class="edge-mini-tray">
-              <span class="edge-mini-dot"></span>
-            </div>
-          </div>
-          <div class="bento-copy">
-            <h2>Left &amp; right edge docking</h2>
-            <p>Release at either edge to tuck 80% off-screen at 20% visibility; hover to glide smoothly back out.</p>
-          </div>
-        </article>
-
-        <!-- Tile 3 (Wide): Context-Aware Actions -->
-        <article id="actions-tile" class="bento-card span-4 bento-actions-card reveal">
-          <div class="bento-copy">
-            <h2>Context-aware <code>Actions &#9662;</code></h2>
-            <p>Adapts automatically when staged items share a file kind.</p>
-          </div>
-
-          <div class="tabs-shell">
-            <div class="tablist" role="tablist" aria-label="Supported drop actions">
-              <button type="button" role="tab" id="tab-images" aria-selected="true" tabindex="0">Images</button>
-              <button type="button" role="tab" id="tab-videos" aria-selected="false" tabindex="-1">Videos</button>
-              <button type="button" role="tab" id="tab-links" aria-selected="false" tabindex="-1">Links</button>
-              <button type="button" role="tab" id="tab-universal" aria-selected="false" tabindex="-1">Text &amp; Files</button>
-            </div>
-
-            <div class="tab-panels">
-              <div role="tabpanel" aria-labelledby="tab-images" tabindex="0">
-                <div class="tab-panel-card">
-                  <ul class="capability-list">
-                    <li><strong>Convert:</strong> <code>PNG</code>, <code>JPG</code>, <code>WebP</code>, <code>HEIC</code>, <code>TIFF</code></li>
-                    <li><strong>Resize:</strong> <code>75%</code>, <code>50%</code>, <code>25%</code> or max-dimension PNGs</li>
-                    <li><strong>Icons:</strong> Multi-size <code>128 / 256 / 512 / 1024px</code> PNG bundle</li>
-                  </ul>
-                  <div class="panel-menu-mock" aria-hidden="true">
-                    <div class="menu-row">Compress to WebP (80%)</div>
-                    <div class="menu-row">Convert To &rsaquo; PNG, JPG, HEIC</div>
-                    <div class="menu-row">Export Multi-Size PNGs</div>
-                  </div>
-                </div>
-              </div>
-
-              <div role="tabpanel" aria-labelledby="tab-videos" hidden="until-found">
-                <div class="tab-panel-card">
-                  <ul class="capability-list">
-                    <li><strong>Compress:</strong> Visually lossless HEVC or compact MP4</li>
-                    <li><strong>Scale:</strong> <code>4K</code>, <code>1080p</code>, <code>720p</code>, <code>540p</code></li>
-                    <li><strong>Formats:</strong> <code>MP4</code>, <code>MOV</code>, <code>M4V</code> &amp; <code>M4A</code> audio extract</li>
-                  </ul>
-                  <div class="panel-menu-mock" aria-hidden="true">
-                    <div class="menu-row">Compress (Visually Lossless HEVC)</div>
-                    <div class="menu-row">Convert Resolution &rsaquo; 1080p, 720p</div>
-                    <div class="menu-row">Extract Audio (M4A)</div>
-                  </div>
-                </div>
-              </div>
-
-              <div role="tabpanel" aria-labelledby="tab-links" hidden="until-found">
-                <div class="tab-panel-card">
-                  <ul class="capability-list">
-                    <li><strong>Sites:</strong> YouTube, Instagram, Pinterest &amp; <code>.webloc</code></li>
-                    <li><strong>Presets:</strong> QuickTime-ready <code>Best / 1080p / 720p MP4</code> or <code>M4A</code></li>
-                    <li><strong>Setup:</strong> One-click <code>yt-dlp</code> installer in Settings</li>
-                  </ul>
-                  <div class="panel-menu-mock" aria-hidden="true">
-                    <div class="menu-row">Download Best MP4</div>
-                    <div class="menu-row">Download 1080p MP4</div>
-                    <div class="menu-row">Download Audio Only (M4A)</div>
-                  </div>
-                </div>
-              </div>
-
-              <div role="tabpanel" aria-labelledby="tab-universal" hidden="until-found">
-                <div class="tab-panel-card">
-                  <ul class="capability-list">
-                    <li><strong>Text:</strong> Strip RTF/HTML formatting to plain <code>.txt</code></li>
-                    <li><strong>Archives:</strong> Create native <code>Smart Zip</code> packages</li>
-                    <li><strong>Folders:</strong> 1-click Copy or Move to Pinned Folders</li>
-                  </ul>
-                  <div class="panel-menu-mock" aria-hidden="true">
-                    <div class="menu-row">Strip Formatting (Plain .txt)</div>
-                    <div class="menu-row">Create Smart Zip Archive</div>
-                    <div class="menu-row">Send to Desktop / Downloads</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- Tile 4 (Compact): Option-Move & Shortcuts -->
-        <article class="bento-card span-2 bento-compact-card reveal">
-          <div class="bento-visual controls-scene" aria-hidden="true">
-            <div class="transfer-pill">&#8997; Move Out</div>
-            <div class="shortcut-chips">
-              <span><code>Space</code> Quick Look</span>
-              <span><code>&#8984;A</code> Select all</span>
-              <span><code>&#8984;Z</code> Quick undo</span>
-            </div>
-          </div>
-          <div class="bento-copy">
-            <h2>Move, preview &amp; undo</h2>
-            <p>Hold <strong>Option (&#8997;)</strong> to move files in or out, click once for individual drags, or middle-click to remove.</p>
-          </div>
-        </article>
-
-        <!-- Tile 5: In-App Updater -->
-        <article class="bento-card span-6 bento-wide-strip reveal">
-          <div class="strip-copy">
-            <h2>Self-updating, zero data loss</h2>
-            <p>
-              Checks GitHub Releases and installs updates cleanly in place—keeping your Settings, Pinned Folders,
-              <code>yt-dlp</code> binary, and active staged tray files intact across relaunch.
-            </p>
-          </div>
-          <div class="update-pill-flow" aria-hidden="true">
-            <span class="ver-chip">v1.2</span>
-            <span class="flow-arrow">&rarr;</span>
-            <span class="ver-chip is-current">v1.3</span>
-          </div>
-        </article>
+    <!-- 3 Crisp Horizontal Feature Columns -->
+    <section class="pillars-row" aria-label="Highlights">
+      <div class="pillar">
+        <h2>Menu Bar &amp; Edge</h2>
+        <p>Summons beneath your menu bar icon (or via <code>&#8997;+Space</code>) and tucks 80% into left/right screen edges on release.</p>
+      </div>
+      <div class="pillar">
+        <h2>&#8997; Move &amp; Quick Undo</h2>
+        <p>Hold Option to move files, click once for single-file drags, preview with <strong>Spacebar</strong>, and undo with <code>&#8984;Z</code>.</p>
+      </div>
+      <div class="pillar">
+        <h2>Self-Updating</h2>
+        <p>Installs new GitHub releases in place while preserving Settings, Pinned Folders, <code>yt-dlp</code>, and staged items.</p>
       </div>
     </section>
 
-    <!-- Compact FAQ -->
-    <section id="faq" class="faq-section" aria-labelledby="faq-heading">
-      <h2 id="faq-heading">FAQ</h2>
+    <!-- Compact Actions Bar -->
+    <section id="actions" class="actions-section">
+      <div class="actions-header">
+        <h2>Context-aware <code>Actions &#9662;</code></h2>
+        <div class="tablist" role="tablist" aria-label="Supported drop actions">
+          <button type="button" role="tab" id="tab-images" aria-selected="true" tabindex="0">Images</button>
+          <button type="button" role="tab" id="tab-videos" aria-selected="false" tabindex="-1">Videos</button>
+          <button type="button" role="tab" id="tab-links" aria-selected="false" tabindex="-1">Links</button>
+          <button type="button" role="tab" id="tab-universal" aria-selected="false" tabindex="-1">Text &amp; Files</button>
+        </div>
+      </div>
+
+      <div class="tabs-shell">
+        <div role="tabpanel" aria-labelledby="tab-images" tabindex="0">
+          <div class="tab-panel-card">
+            <ul class="capability-list">
+              <li><strong>Convert:</strong> <code>PNG</code>, <code>JPG</code>, <code>WebP</code>, <code>HEIC</code>, <code>TIFF</code></li>
+              <li><strong>Resize:</strong> <code>75%</code>, <code>50%</code>, <code>25%</code> or max-dimension PNGs</li>
+              <li><strong>App Icons:</strong> Export <code>128 / 256 / 512 / 1024px</code> PNGs in one click</li>
+            </ul>
+            <div class="panel-menu-mock" aria-hidden="true">
+              <div class="menu-row">Compress to WebP (80%)</div>
+              <div class="menu-row">Convert To &rsaquo; PNG, JPG, HEIC</div>
+              <div class="menu-row">Export Multi-Size PNGs</div>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-videos" hidden="until-found">
+          <div class="tab-panel-card">
+            <ul class="capability-list">
+              <li><strong>Compress:</strong> Visually lossless HEVC or compact MP4</li>
+              <li><strong>Scale:</strong> <code>4K</code>, <code>1080p</code>, <code>720p</code>, <code>540p</code></li>
+              <li><strong>Formats:</strong> Convert <code>MP4 / MOV / M4V</code> or extract <code>M4A</code> audio</li>
+            </ul>
+            <div class="panel-menu-mock" aria-hidden="true">
+              <div class="menu-row">Compress (Visually Lossless HEVC)</div>
+              <div class="menu-row">Convert Resolution &rsaquo; 1080p, 720p</div>
+              <div class="menu-row">Extract Audio (M4A)</div>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-links" hidden="until-found">
+          <div class="tab-panel-card">
+            <ul class="capability-list">
+              <li><strong>Sites:</strong> YouTube, Instagram, Pinterest &amp; <code>.webloc</code> links</li>
+              <li><strong>Presets:</strong> QuickTime-ready <code>Best / 1080p / 720p MP4</code> or <code>M4A</code></li>
+              <li><strong>Setup:</strong> One-click <code>yt-dlp</code> installer in Settings</li>
+            </ul>
+            <div class="panel-menu-mock" aria-hidden="true">
+              <div class="menu-row">Download Best MP4</div>
+              <div class="menu-row">Download 1080p MP4</div>
+              <div class="menu-row">Download Audio Only (M4A)</div>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-universal" hidden="until-found">
+          <div class="tab-panel-card">
+            <ul class="capability-list">
+              <li><strong>Text:</strong> Strip RTF/HTML formatting to clean <code>.txt</code></li>
+              <li><strong>Archives:</strong> Create native <code>Smart Zip</code> packages</li>
+              <li><strong>Folders:</strong> 1-click Copy or Move to Pinned Folders</li>
+            </ul>
+            <div class="panel-menu-mock" aria-hidden="true">
+              <div class="menu-row">Strip Formatting (Plain .txt)</div>
+              <div class="menu-row">Create Smart Zip Archive</div>
+              <div class="menu-row">Send to Desktop / Downloads</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ultra-Compact Inline FAQ -->
+    <section id="faq" class="faq-section" aria-label="Frequently asked questions">
       <div class="faq-list">
         <details name="faq">
-          <summary>First launch warning ("unidentified developer")</summary>
+          <summary>First launch Gatekeeper prompt</summary>
           <div class="faq-body">
             <p>Move to <strong>Applications</strong>, right-click &rarr; <strong>Open</strong> once, or run <code>xattr -cr /Applications/DropItHere.app</code>.</p>
           </div>
         </details>
 
         <details name="faq">
-          <summary>Video link downloads</summary>
+          <summary>Link video downloads (yt-dlp)</summary>
           <div class="faq-body">
-            <p>Open <strong>Settings &rarr; Link Video Downloads</strong> and click <strong>Install yt-dlp</strong>—no Homebrew needed.</p>
+            <p>Open <strong>Settings &rarr; Link Video Downloads</strong> and click <strong>Install yt-dlp</strong>—no Homebrew required.</p>
           </div>
         </details>
 
         <details name="faq">
-          <summary>In-app updates &amp; stored data</summary>
+          <summary>In-app updates &amp; saved data</summary>
           <div class="faq-body">
-            <p>Use <strong>Settings &rarr; Updates</strong> to install the latest release cleanly while preserving settings, pinned folders, <code>yt-dlp</code>, and staged items.</p>
+            <p>Use <strong>Settings &rarr; Updates</strong> to update cleanly while preserving settings, pinned folders, <code>yt-dlp</code>, and staged items.</p>
           </div>
         </details>
       </div>
@@ -324,7 +263,7 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-brand">
-        <img src="./assets/app-icon.png" alt="" width="20" height="20" loading="lazy">
+        <img src="./assets/app-icon.png" alt="" width="18" height="18" loading="lazy">
         <span>DropItHere &middot; macOS 14+</span>
       </div>
       <div class="footer-links">
