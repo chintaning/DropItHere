@@ -69,9 +69,9 @@ const previewBadge = document.getElementById('preview-badge');
 
 if (previewCanvas && previewButtons.length > 0) {
   const previewCopy = {
-    stacked: { caption: '3 PNG images \u00B7 4.2 MB', showMove: false },
-    edge: { caption: 'Tucked at right edge \u00B7 Hover to reveal', showMove: false },
-    move: { caption: 'Hold Option to move files', showMove: true },
+    stacked: { caption: '3 PNGs \u00B7 4.2 MB', showMove: false },
+    edge: { caption: 'Edge peek \u00B7 Hover to open', showMove: false },
+    move: { caption: 'Hold \u2325 to move files', showMove: true },
   };
 
   for (const button of previewButtons) {
