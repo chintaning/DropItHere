@@ -176,17 +176,17 @@
 
   .bottom-glow::before {
     inset-inline: -42%;
-    inset-block-end: -82%;
-    block-size: 170%;
+    inset-block-end: calc(-50% - 500px);
+    block-size: 185%;
     filter: blur(110px);
     background: radial-gradient(
       ellipse 68% 72% at 50% 42%,
-      oklch(92% 0.006 255 / 0.44) 0%,
-      oklch(85% 0.006 255 / 0.24) 40%,
-      oklch(76% 0.006 255 / 0.08) 66%,
-      transparent 82%
+      oklch(92% 0.006 255 / 0.48) 0%,
+      oklch(85% 0.006 255 / 0.26) 42%,
+      oklch(76% 0.006 255 / 0.09) 68%,
+      transparent 84%
     );
-    opacity: 0.92;
+    opacity: 0.94;
 
     @media (prefers-reduced-motion: no-preference) {
       animation: glow-breathe 14s ease-in-out infinite alternate;
@@ -195,16 +195,16 @@
 
   .bottom-glow::after {
     inset-inline: -25%;
-    inset-block-end: -88%;
-    block-size: 148%;
+    inset-block-end: calc(-55% - 500px);
+    block-size: 165%;
     filter: blur(90px);
     background: radial-gradient(
       ellipse 60% 68% at 50% 40%,
-      oklch(96% 0.005 250 / 0.36) 0%,
-      oklch(88% 0.006 255 / 0.16) 46%,
-      transparent 78%
+      oklch(96% 0.005 250 / 0.40) 0%,
+      oklch(88% 0.006 255 / 0.18) 46%,
+      transparent 80%
     );
-    opacity: 0.8;
+    opacity: 0.85;
 
     @media (prefers-reduced-motion: no-preference) {
       animation: glow-drift 19s ease-in-out infinite alternate;
