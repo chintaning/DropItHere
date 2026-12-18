@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>DropItHere — Native macOS Frosted-Glass Dropzone &amp; Staging Shelf</title>
+  <meta name="description" content="A lightweight macOS dropzone & staging shelf in your menu bar. Drop files, images, videos, text, or links onto a frosted-glass squircle, transform them in one click, and drag outputs anywhere.">
+  <link rel="icon" type="image/png" href="./assets/app-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-inner" aria-label="Primary navigation">
+      <a class="brand" href="#top">
+        <img src="./assets/app-icon.png" alt="" width="28" height="28">
+        <span>DropItHere</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#actions">Actions</a></li>
+        <li><a href="#faq">Install &amp; FAQ</a></li>
+        <li>
+          <a class="nav-cta" href="https://github.com/chintaning/DropItHere/releases/latest" target="_blank" rel="noopener noreferrer">
+            Releases
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="version-pill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="version-badge">macOS 14+ &middot; v1.3</span>
+        </div>
+
+        <h1>Drop anything.<br>Transform it in one click.</h1>
+
+        <p class="hero-lead">
+          A lightweight, native macOS staging shelf tucked inside a frosted liquid-glass squircle.
+          Hold files across Spaces, compress images &amp; videos, download web links, or park the tray at your screen edge—without ever stealing focus.
+        </p>
+
+        <div class="hero-actions">
+          <a
+            id="download-cta"
+            class="btn-primary"
+            href="https://github.com/chintaning/DropItHere/releases/latest/download/DropItHere-1.3.dmg"
+          >
+            <span>Download for macOS</span>
+            <span class="btn-sub" id="download-version-label">v1.3 DMG</span>
+          </a>
+
+          <a
+            class="btn-secondary"
+            href="https://github.com/chintaning/DropItHere"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on GitHub
+          </a>
+
+          <button type="button" class="btn-ghost" popovertarget="install-popover">
+            First-launch tip
+          </button>
+        </div>
+
+        <div id="install-popover" class="tip-popover" popover="auto">
+          <div class="tip-popover-inner">
+            <p class="tip-title">Unsigned / Ad-hoc Build</p>
+            <p>
+              Drag <strong>DropItHere.app</strong> into <strong>Applications</strong>. On first launch, right-click the app &rarr; <strong>Open</strong>, or run:
+            </p>
+            <pre><code>xattr -cr /Applications/DropItHere.app</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-stage">
+        <div class="stage-frame" aria-label="Interactive DropItHere tray preview">
+          <div class="stage-toolbar">
+            <div class="stage-controls" role="group" aria-label="Preview tray state">
+              <button type="button" class="chip-btn" data-preview="stacked" aria-pressed="true">Stacked Files</button>
+              <button type="button" class="chip-btn" data-preview="edge" aria-pressed="false">Edge Peek (20%)</button>
+              <button type="button" class="chip-btn" data-preview="move" aria-pressed="false">&#8997; Move Mode</button>
+            </div>
+            <div class="stage-menubar" aria-hidden="true">
+              <span class="menubar-tray-icon">
+                <img src="./assets/app-icon.png" alt="" width="16" height="16" fetchpriority="high">
+              </span>
+            </div>
+          </div>
+
+          <div class="stage-canvas" data-state="stacked" id="preview-canvas">
+            <div class="tray-cluster" id="preview-tray">
+              <div class="glass-squircle">
+                <div class="squircle-top-bar" aria-hidden="true">
+                  <span>&#128204;</span>
+                  <span>&#128203;</span>
+                  <span class="spacer"></span>
+                  <span>&#9881;</span>
+                  <span>&times;</span>
+                </div>
+
+                <div class="card-stack" aria-hidden="true">
+                  <div class="mini-card card-back"></div>
+                  <div class="mini-card card-mid"></div>
+                  <div class="mini-card card-front">
+                    <span class="file-ext">PNG</span>
+                    <span class="stack-count">3</span>
+                  </div>
+                </div>
+
+                <p class="tray-caption" id="preview-caption">3 PNG images &middot; 4.2 MB</p>
+                <span class="mode-badge" id="preview-badge" hidden>&#8997; Move Out</span>
+              </div>
+
+              <div class="action-pill" id="preview-pill">
+                <span>Actions</span>
+                <span aria-hidden="true">&#9662;</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="section-head">
+        <h2>Built to feel native on macOS</h2>
+        <p>Fast SwiftUI + AppKit panel mechanics engineered to stay completely out of your way until you need them.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">&#9635;</div>
+          <h3>Menu Bar Anchored</h3>
+          <p>
+            Drop files onto the monochrome menu bar icon, drag near the top edge, or press your custom global shortcut
+            (<code>&#8997;+Space</code>, <code>&#8984;+&#8679;+D</code>, or disable). Opens directly beneath the menu bar icon.
+          </p>
+        </article>
+
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">&#8646;</div>
+          <h3>Left &amp; Right Edge Docking</h3>
+          <p>
+            Drag the tray with staged items to the left or right edge and release to tuck it 80% off-screen as a translucent 20% strip.
+            Hover to glide smoothly back out at display refresh rate.
+          </p>
+        </article>
+
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">&#9095;</div>
+          <h3>Copy, &#8997; Move &amp; Quick Undo</h3>
+          <p>
+            Drag the whole stack out together or click once for a single-file list with <strong>Spacebar Quick Look</strong>,
+            <code>&#8984;A</code> / Shift multi-select, middle-click removal, <code>&#8984;Z</code> quick undo, and Option-move transfers.
+          </p>
+        </article>
+
+        <article class="feature-card reveal">
+          <div class="feature-icon" aria-hidden="true">&#8635;</div>
+          <h3>In-App Self-Updating</h3>
+          <p>
+            Checks GitHub Releases automatically and installs new builds in place—removing the old bundle while preserving all
+            Settings, Pinned Folders, <code>yt-dlp</code>, and even files staged on your tray.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="actions" class="section">
+      <div class="section-head">
+        <h2>Context-aware <code>Actions &#9662;</code> menu</h2>
+        <p>The pill underneath adapts automatically based on matching file types in your tray—never cluttering unrelated drops.</p>
+      </div>
+
+      <div class="tabs-shell">
+        <div class="tablist" role="tablist" aria-label="Supported drop actions">
+          <button type="button" role="tab" id="tab-images" aria-selected="true" tabindex="0">Images</button>
+          <button type="button" role="tab" id="tab-videos" aria-selected="false" tabindex="-1">Videos</button>
+          <button type="button" role="tab" id="tab-links" aria-selected="false" tabindex="-1">Links &amp; Media</button>
+          <button type="button" role="tab" id="tab-universal" aria-selected="false" tabindex="-1">Text, Zip &amp; Folders</button>
+        </div>
+
+        <div class="tab-panels">
+          <div role="tabpanel" aria-labelledby="tab-images" tabindex="0">
+            <div class="tab-panel-card">
+              <div class="panel-details">
+                <h3>Instant Image Compression &amp; Multi-Size Export</h3>
+                <p>Powered natively by macOS ImageIO for fast batch processing with customizable target format &amp; quality in Settings.</p>
+                <ul class="capability-list">
+                  <li><strong>Formats:</strong> Convert between <code>PNG</code>, <code>JPG</code>, <code>WebP</code>, <code>HEIC</code>, and <code>TIFF</code>.</li>
+                  <li><strong>Scale &amp; Fit:</strong> Resize by percentage (<code>75%</code>, <code>50%</code>, <code>25%</code>) or clamp max dimensions (<code>1920px</code> down to <code>256px</code> PNG).</li>
+                  <li><strong>App Icon Bundle:</strong> Export matching <code>128 / 256 / 512 / 1024px</code> PNGs in one click.</li>
+                </ul>
+              </div>
+              <div class="panel-menu-mock" aria-hidden="true">
+                <div class="menu-row">Compress to WebP (80%)</div>
+                <div class="menu-row">Convert To &rsaquo; PNG, JPG, HEIC&hellip;</div>
+                <div class="menu-row">Resize &rsaquo; 75% / 50% / 25%</div>
+                <div class="menu-row">Export Multi-Size PNGs</div>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="tab-videos" hidden="until-found">
+            <div class="tab-panel-card">
+              <div class="panel-details">
+                <h3>Hardware-Accelerated Video Compression</h3>
+                <p>Built on native <code>AVFoundation</code> with an ambient inner glow &amp; live percentage progress inside the tray.</p>
+                <ul class="capability-list">
+                  <li><strong>Visually Lossless HEVC:</strong> Shrink large screen recordings and clips cleanly without visible quality loss.</li>
+                  <li><strong>Resolution Scaling:</strong> Downscale or export to <code>4K</code>, <code>1080p</code>, <code>720p</code>, or <code>540p</code>.</li>
+                  <li><strong>Format &amp; Audio:</strong> Rewrap/convert across <code>MP4</code>, <code>MOV</code>, <code>M4V</code>, or extract clean <code>M4A</code> audio.</li>
+                </ul>
+              </div>
+              <div class="panel-menu-mock" aria-hidden="true">
+                <div class="menu-row">Compress (Visually Lossless HEVC)</div>
+                <div class="menu-row">Compress (Compact Medium MP4)</div>
+                <div class="menu-row">Convert Resolution &rsaquo; 1080p, 720p&hellip;</div>
+                <div class="menu-row">Extract Audio (M4A)</div>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="tab-links" hidden="until-found">
+            <div class="tab-panel-card">
+              <div class="panel-details">
+                <h3>Paste or Drop Links to Download Directly</h3>
+                <p>Paste a URL with <code>&#8984;V</code> or drag a browser link / <code>.webloc</code> onto the squircle to grab QuickTime-compatible video.</p>
+                <ul class="capability-list">
+                  <li><strong>Platforms:</strong> Works with YouTube, Instagram, Pinterest, and any <code>yt-dlp</code>-supported site.</li>
+                  <li><strong>Presets:</strong> Choose <code>Best MP4</code>, <code>1080p MP4</code>, <code>720p MP4</code>, or <code>Audio Only (M4A)</code> with live download percentage.</li>
+                  <li><strong>Zero Homebrew Setup:</strong> One-click managed <code>yt-dlp_macos</code> installer built straight into Settings.</li>
+                </ul>
+              </div>
+              <div class="panel-menu-mock" aria-hidden="true">
+                <div class="menu-row">Download Best MP4</div>
+                <div class="menu-row">Download 1080p MP4</div>
+                <div class="menu-row">Download Audio Only (M4A)</div>
+                <div class="menu-row">Open in Browser</div>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="tab-universal" hidden="until-found">
+            <div class="tab-panel-card">
+              <div class="panel-details">
+                <h3>Clean Text, Smart Zip &amp; Pinned Folders</h3>
+                <p>Works universally across documents, snippets, mixed drops, and your favorite Finder destinations.</p>
+                <ul class="capability-list">
+                  <li><strong>Strip Text Formatting:</strong> Drop or paste styled RTF/HTML snippets to convert to a clean plain <code>.txt</code> and copy plain text.</li>
+                  <li><strong>Smart Zip:</strong> Archive single or mixed batches into a clean macOS <code>.zip</code> via native <code>ditto</code>.</li>
+                  <li><strong>Pinned Folders:</strong> One-click Copy or Move staged files straight to Desktop, Downloads, or custom folders.</li>
+                </ul>
+              </div>
+              <div class="panel-menu-mock" aria-hidden="true">
+                <div class="menu-row">Strip Formatting (Plain .txt)</div>
+                <div class="menu-row">Create Smart Zip Archive</div>
+                <div class="menu-row">Send to Desktop</div>
+                <div class="menu-row">Send to Downloads</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section faq-section" aria-labelledby="faq-heading">
+      <div class="section-head">
+        <h2 id="faq-heading">Installation &amp; FAQ</h2>
+        <p>Lightweight, native, and completely free—built for macOS 14 Sonoma and newer (Apple Silicon &amp; Intel).</p>
+      </div>
+
+      <div class="faq-list">
+        <details name="faq" open>
+          <summary>How do I open DropItHere on first launch if macOS warns about an unidentified developer?</summary>
+          <div class="faq-body">
+            <p>
+              DropItHere is open-source and ad-hoc signed rather than notarized with a paid Apple Developer ID. After dragging
+              <code>DropItHere.app</code> into <strong>Applications</strong>, right-click it &rarr; <strong>Open</strong> &rarr; <strong>Open</strong> once,
+              or clear the quarantine attribute in Terminal:
+            </p>
+            <pre><code>xattr -cr /Applications/DropItHere.app</code></pre>
+          </div>
+        </details>
+
+        <details name="faq">
+          <summary>How do in-app updates work without losing my settings or files?</summary>
+          <div class="faq-body">
+            <p>
+              Open <strong>Settings &rarr; Updates</strong> (or right-click the menu bar icon &rarr; <strong>Check for Updates&hellip;</strong>).
+              When you click <strong>Install Update &amp; Relaunch</strong>, DropItHere downloads the release from GitHub, swaps out the old app
+              cleanly, and preserves your <code>UserDefaults</code> preferences, Pinned Folders, installed <code>yt-dlp</code> binary,
+              and even active files staged on your tray.
+            </p>
+          </div>
+        </details>
+
+        <details name="faq">
+          <summary>What do I need for YouTube / Instagram / Pinterest link downloads?</summary>
+          <div class="faq-body">
+            <p>
+              Just open <strong>DropItHere &rarr; Settings &rarr; Link Video Downloads</strong> and click <strong>Install yt-dlp</strong>.
+              It installs the standalone binary locally into Application Support—no Homebrew or terminal setup required.
+            </p>
+          </div>
+        </details>
+
+        <details name="faq">
+          <summary>Can I drag files back out with Move instead of Copy?</summary>
+          <div class="faq-body">
+            <p>
+              Yes! Hold the <strong>Option (&#8997;)</strong> key while dragging files into the tray to move them into staging, or hold
+              <strong>Option (&#8997;)</strong> when dragging files back out to move them cleanly off the tray.
+            </p>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/app-icon.png" alt="" width="24" height="24" loading="lazy">
+        <span>DropItHere &middot; Native macOS Staging Shelf</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/chintaning/DropItHere" target="_blank" rel="noopener noreferrer">Source Code</a>
+        <a href="https://github.com/chintaning/DropItHere/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
+        <a href="https://github.com/chintaning/DropItHere/issues" target="_blank" rel="noopener noreferrer">Report an Issue</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
