@@ -421,20 +421,19 @@
 
   .tray-stage {
     position: relative;
-    inline-size: min(300px, 88vw);
-    block-size: 254px;
-    display: grid;
-    place-items: center;
+    inline-size: min(340px, 92vw);
+    block-size: 296px;
+    padding-block-start: 26px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
     overflow: hidden;
     border-radius: 36px;
     corner-shape: squircle;
-    background-color: rgb(24 24 28 / 0.16);
-    background-image: var(--glass-noise), var(--glass-sheen);
-    background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(24px) saturate(155%);
-    -webkit-backdrop-filter: blur(24px) saturate(155%);
-    border: 1px solid var(--border-subtle);
-    box-shadow: var(--glass-shadow);
+    background-color: rgb(255 255 255 / 0.015);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
   }
 
   .tray-cluster {
@@ -450,12 +449,12 @@
   }
 
   .tray-stage[data-state="edge"] .tray-cluster {
-    transform: translateX(208px);
+    transform: translateX(229px);
     opacity: 0.38;
   }
 
   .tray-stage[data-state="edge"]:hover .tray-cluster {
-    transform: translateX(44px);
+    transform: translateX(64px);
     opacity: 1;
   }
 
@@ -597,20 +596,26 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
   }
 
   .empty-well[hidden],
   .staged-content[hidden],
-  .action-pill[hidden],
   .mode-badge[hidden] {
     display: none;
   }
 
+  .action-pill[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .card-stack {
     position: relative;
-    inline-size: 68px;
-    block-size: 68px;
+    inline-size: 62px;
+    block-size: 62px;
   }
 
   .mini-card {
@@ -618,11 +623,9 @@
     inset: 0;
     border-radius: 15px;
     border: 1px solid rgb(255 255 255 / 0.16);
-    background-color: rgb(42 42 48 / 0.36);
+    background-color: rgb(42 42 48 / 0.42);
     background-image: var(--glass-noise), var(--glass-sheen);
     background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
   }
 
   .card-back {
@@ -638,7 +641,7 @@
   .card-front {
     display: grid;
     place-items: center;
-    background-color: rgb(52 52 58 / 0.42);
+    background-color: rgb(52 52 58 / 0.52);
   }
 
   .file-ext {
@@ -664,20 +667,19 @@
 
   .tray-caption {
     margin: 0;
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     font-weight: 550;
     color: var(--text-secondary);
   }
 
   .mode-badge {
-    position: absolute;
-    inset-block-end: 8px;
-    padding: 0.14rem 0.48rem;
+    padding: 0.14rem 0.52rem;
     border-radius: 999px;
-    font-size: 0.66rem;
+    font-size: 0.65rem;
     font-weight: 700;
+    line-height: 1.25;
     color: oklch(78% 0.16 55);
-    background: rgb(20 20 24 / 0.55);
+    background: rgb(20 20 24 / 0.65);
     border: 1px solid oklch(78% 0.16 55 / 0.5);
   }
 
@@ -690,13 +692,14 @@
     font-size: 0.76rem;
     font-weight: 600;
     color: rgb(255 255 255 / 0.92);
-    background-color: rgb(32 32 38 / 0.34);
+    background-color: rgb(32 32 38 / 0.38);
     background-image: var(--glass-noise), var(--glass-sheen);
     background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(24px) saturate(155%);
-    -webkit-backdrop-filter: blur(24px) saturate(155%);
+    backdrop-filter: blur(22px) saturate(155%);
+    -webkit-backdrop-filter: blur(22px) saturate(155%);
     border: 1px solid rgb(255 255 255 / 0.18);
     box-shadow: var(--glass-shadow);
+    transition: opacity 0.2s ease;
   }
 
   /* Frosted Liquid-Glass Bento Grid */
@@ -814,8 +817,9 @@
       flex: 1;
     }
 
-    & img {
-      border-radius: 3px;
+    & .mb-tray-symbol {
+      filter: brightness(0) invert(1);
+      opacity: 0.9;
     }
   }
 
@@ -864,11 +868,9 @@
     block-size: 84px;
     border-radius: 22px;
     corner-shape: squircle;
-    background-color: rgb(36 36 42 / 0.44);
+    background-color: rgb(36 36 42 / 0.48);
     background-image: var(--glass-noise), var(--glass-sheen);
     background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     border: 1px solid rgb(255 255 255 / 0.24);
     opacity: 0.42;
     transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.32s ease;
@@ -900,8 +902,6 @@
     background-color: var(--surface-inner);
     background-image: var(--glass-noise), var(--glass-sheen);
     background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
     border: 1px solid var(--border-subtle);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
     padding: 0.32rem;
@@ -973,11 +973,9 @@
     padding: 0.4rem;
     border-radius: 13px;
     corner-shape: squircle;
-    background-color: rgb(26 26 32 / 0.34);
+    background-color: rgb(26 26 32 / 0.38);
     background-image: var(--glass-noise), var(--glass-sheen);
     background-size: 160px 160px, 100% 100%;
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
     border: 1px solid var(--border-subtle);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
     display: grid;
