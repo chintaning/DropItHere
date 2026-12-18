@@ -164,15 +164,15 @@
     gap: clamp(2rem, 4vw, 2.75rem);
   }
 
-  /* Evolving blurred light-gray radial horizon glow: 65% below viewport, 35% visible */
+  /* Evolving blurred light-gray radial horizon glow: tall vertical spread, 35% visible */
   .bottom-glow {
     position: fixed;
-    inset-block-end: -390px;
-    inset-inline: -15vw;
-    block-size: 600px;
+    inset-block-end: -715px;
+    inset-inline: -18vw;
+    block-size: 1100px;
     pointer-events: none;
     z-index: 0;
-    mask-image: linear-gradient(to top, black 68%, transparent 100%);
+    mask-image: linear-gradient(to top, black 50%, transparent 100%);
   }
 
   .bottom-glow-noise {
@@ -196,9 +196,9 @@
   }
 
   .bottom-glow::before {
-    filter: blur(76px);
+    filter: blur(110px);
     background: radial-gradient(
-      ellipse 64% 68% at 50% 42%,
+      ellipse 64% 72% at 50% 42%,
       oklch(95% 0.005 250 / 0.72) 0%,
       oklch(88% 0.006 255 / 0.40) 44%,
       oklch(78% 0.006 255 / 0.14) 68%,
@@ -213,7 +213,7 @@
 
   .bottom-glow::after {
     inset-inline: 12%;
-    filter: blur(64px);
+    filter: blur(92px);
     background: radial-gradient(
       ellipse 56% 62% at 50% 40%,
       oklch(98% 0.004 250 / 0.62) 0%,
